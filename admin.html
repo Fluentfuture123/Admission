@@ -2,10 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f0f9ff" />
   <title>Fluent Future Admin Panel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <!-- Firebase SDK -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+  <!-- Backend SDK -->
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
@@ -64,7 +69,7 @@
           <img src="IMG/logo.jpeg" alt="Fluent Future Logo" class="logo-img">
         </div>
         <div class="header-text">
-          <h1> Fluent Future Admin Panel</h1>
+          <h1>Fluent Future Admin Panel</h1>
           <p>View and manage student submissions</p>
         </div>
       </div>
@@ -73,7 +78,7 @@
     <!-- Stats Cards -->
     <div class="stats-row">
       <div class="stat-card stat-total">
-        <div class="stat-icon">📋</div>
+        <div class="stat-icon" data-icon="clipboard-list"></div>
         <div class="stat-info">
           <div class="stat-number" id="totalCount">0</div>
           <div class="stat-label">Total Submissions</div>
@@ -81,7 +86,7 @@
         <div class="stat-glow"></div>
       </div>
       <div class="stat-card stat-last">
-        <div class="stat-icon">🎫</div>
+        <div class="stat-icon" data-icon="ticket"></div>
         <div class="stat-info">
           <div class="stat-number" id="lastId">-</div>
           <div class="stat-label">Last Admission ID</div>
@@ -94,21 +99,21 @@
     <div class="controls-bar">
       <div class="controls-left">
         <button class="btn-control btn-refresh" id="btnRefresh">
-          <span class="btn-icon">🔄</span>
+          <span class="btn-icon" data-icon="refresh"></span>
           <span class="btn-text">Refresh</span>
         </button>
         <button class="btn-control btn-export" id="btnExportCSV">
-          <span class="btn-icon">📥</span>
-          <span class="btn-text">Export CSV</span>
+          <span class="btn-icon" data-icon="download"></span>
+          <span class="btn-text">Export Excel</span>
         </button>
       </div>
       <div class="controls-right">
         <button class="btn-control btn-logout" id="btnLogout">
-          <span class="btn-icon">🔒</span>
+          <span class="btn-icon" data-icon="lock"></span>
           <span class="btn-text">Logout</span>
         </button>
         <button class="btn-control btn-danger" id="btnClearAll">
-          <span class="btn-icon">🗑️</span>
+          <span class="btn-icon" data-icon="trash"></span>
           <span class="btn-text">Clear All</span>
         </button>
       </div>
@@ -117,16 +122,16 @@
     <!-- Search Bar -->
     <div class="search-bar-wrapper">
       <div class="search-box">
-        <span class="search-icon">🔍</span>
-        <input type="text" id="searchInput" placeholder="Search by name or admission number..." autocomplete="off">
-        <button id="btnClearSearch" class="search-clear" aria-label="Clear search">✕</button>
+        <span class="search-icon" data-icon="search"></span>
+        <input type="text" id="searchInput" placeholder="Search name or admission no." autocomplete="off">
+        <button id="btnClearSearch" class="search-clear" aria-label="Clear search"><span data-icon="x"></span></button>
       </div>
     </div>
 
     <!-- Submissions List -->
     <div class="submissions-wrapper">
       <div class="section-header">
-        <span class="section-icon">📑</span>
+        <span class="section-icon" data-icon="file-text"></span>
         <h2>Student Submissions</h2>
         <div class="section-line"></div>
       </div>
@@ -137,13 +142,8 @@
     <div class="admin-footer">
       <div class="footer-content">
         <div class="footer-item">
-          <span class="footer-icon">💾</span>
-          <span>Data is stored locally in your browser</span>
-        </div>
-        <div class="footer-divider">•</div>
-        <div class="footer-item">
-          <span class="footer-icon">🔒</span>
-          <span>Firebase Secured Admin Panel</span>
+          <span class="footer-icon" data-icon="shield-check"></span>
+          <span>Secured Admin Panel</span>
         </div>
       </div>
       <div class="footer-brand">Fluent Future Academy © 2026</div>
@@ -155,13 +155,13 @@
   <div class="modal-overlay"></div>
   <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal-header">
-      <div class="modal-header-icon">👁️</div>
+      <div class="modal-header-icon" data-icon="eye"></div>
       <h2 id="modalTitle">Submission Details</h2>
     </div>
     <div id="detailsContent" class="modal-body"></div>
     <div class="modal-footer">
       <button class="btn-modal btn-image" id="btnDownloadImage">
-        <span>🖼️</span> Download Image (A4)
+        <span data-icon="image"></span> Download Image (A4)
       </button>
       <button class="btn-modal btn-close" id="btnClose">Close</button>
     </div>
@@ -169,6 +169,7 @@
   <div id="printArea" class="print-area" aria-hidden="true" style="display:none;"></div>
 </div>
 
+  <script src="icons.js"></script>
   <script src="admin.js"></script>
 </body>
 </html>
