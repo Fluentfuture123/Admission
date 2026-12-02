@@ -1,10 +1,10 @@
 /* ============================================ */
-/* FLUENT FUTURE - LOGIN SYSTEM with FIREBASE   */
+/* FLUENT FUTURE - ADMIN LOGIN SYSTEM           */
 /* Complete authentication with security features */
 /* ============================================ */
 
-// Firebase Configuration
-const firebaseConfig = {
+// App Configuration
+const appConfig = {
   apiKey: "AIzaSyAXTPxNngR3i6wwJv6kfNqJn6jrjKLQgHk",
   authDomain: "fluent-future-academy.firebaseapp.com",
   projectId: "fluent-future-academy",
@@ -13,8 +13,8 @@ const firebaseConfig = {
   appId: "1:228748850828:web:06e285e99cdc1eca9f2da9"
 };
 
-// Initialize Firebase
-firebase.initializeApp(firebaseConfig);
+// Initialize backend
+firebase.initializeApp(appConfig);
 
 // Default admin credentials (used for auto-create on first login)
 const DEFAULT_ADMIN = {
@@ -45,7 +45,7 @@ const particlesContainer = document.getElementById("particles");
 /* ============================================ */
 
 document.addEventListener("DOMContentLoaded", () => {
-  // Check Firebase Auth first - if logged in, go to admin immediately
+  // Check authentication first - if logged in, go to admin immediately
   firebase.auth().onAuthStateChanged((user) => {
     if (user) {
       redirectToAdmin();
@@ -90,7 +90,7 @@ function toggleTheme() {
 
 function updateThemeIcon(isDark) {
   const icon = themeToggle.querySelector('.theme-icon');
-  icon.textContent = isDark ? '🌙' : '☀️';
+  FFIcons.set(icon, isDark ? 'moon' : 'sun');
   icon.style.animation = 'none';
   icon.offsetHeight;
   icon.style.animation = 'fadeInDown 0.3s ease';
@@ -156,7 +156,7 @@ function saveRememberedEmail(email) {
 function togglePasswordVisibility() {
   const isPassword = passwordInput.type === "password";
   passwordInput.type = isPassword ? "text" : "password";
-  togglePassword.querySelector('.eye-icon').textContent = isPassword ? '🙈' : '👁️';
+  FFIcons.set(togglePassword.querySelector('.eye-icon'), isPassword ? 'eye-off' : 'eye');
 }
 
 /* ============================================ */
@@ -193,7 +193,7 @@ function handleLogin(e) {
 
   setLoading(true);
 
-  // Firebase Authentication
+  // Authentication
   firebase.auth().signInWithEmailAndPassword(email, password)
     .then((userCredential) => {
       saveRememberedEmail(email);
@@ -214,7 +214,7 @@ function handleLogin(e) {
           })
           .catch((createError) => {
             setLoading(false);
-            showToast("Setup failed: " + createError.message, "error");
+            showToast("Setup failed: " + cleanErrorMessage(createError.message), "error");
             shakeCard();
             passwordInput.value = "";
             passwordInput.focus();
@@ -231,7 +231,7 @@ function handleLogin(e) {
         shakeCard();
       } else {
         setLoading(false);
-        showToast("Login error: " + error.message, "error");
+        showToast("Login error: " + cleanErrorMessage(error.message), "error");
         shakeCard();
       }
     });
@@ -313,23 +313,33 @@ function setLoading(loading) {
   if (loading) {
     loginBtn.classList.add("loading");
     loginBtn.querySelector('.btn-text').textContent = "Signing in...";
-    loginBtn.querySelector('.btn-icon').textContent = "⏳";
+    FFIcons.set(loginBtn.querySelector('.btn-icon'), 'loader');
+    loginBtn.classList.add("ff-spin");
   } else {
     loginBtn.classList.remove("loading");
     loginBtn.querySelector('.btn-text').textContent = "Sign In";
-    loginBtn.querySelector('.btn-icon').textContent = "→";
+    FFIcons.set(loginBtn.querySelector('.btn-icon'), 'arrow-right');
+    loginBtn.classList.remove("ff-spin");
   }
+}
+
+function cleanErrorMessage(msg) {
+  return String(msg || "Something went wrong")
+    .replace(/^Firebase:\s*/i, "")
+    .replace(/\s*\(auth\/[^)]+\)\.?/i, "")
+    .replace(/Firebase/gi, "")
+    .trim() || "Something went wrong";
 }
 
 function showToast(message, type = "error") {
   toastMessage.textContent = message;
 
   const icon = toast.querySelector('.toast-icon');
-  icon.textContent = type === "error" ? "⚠️" : "✅";
+  FFIcons.set(icon, type === "error" ? "alert-triangle" : (type === "info" ? "info" : "check-circle"));
 
-  toast.style.background = type === "error" 
-    ? "rgba(244, 67, 54, 0.95)" 
-    : "rgba(76, 175, 80, 0.95)";
+  toast.style.background = type === "error"
+    ? "rgba(244, 67, 54, 0.95)"
+    : (type === "info" ? "rgba(33, 150, 243, 0.95)" : "rgba(76, 175, 80, 0.95)");
 
   toast.classList.add("show");
 
@@ -430,5 +440,5 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 
-console.log("🔐 Fluent Future Login System with Firebase initialized");
-console.log("💡 Press Ctrl+Shift+L to toggle dark mode");
+console.log("Fluent Future Login System initialized");
+console.log("Press Ctrl+Shift+L to toggle dark mode");
