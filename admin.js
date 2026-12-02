@@ -1,9 +1,9 @@
 /* ============================================ */
 /* admin.js - Fluent Future Admin Panel         */
-/* Firebase Auth + Realtime Database + Sheets   */
+/* Secure Auth + Realtime Database + Sheets     */
 /* ============================================ */
 
-const firebaseConfig = {
+const appConfig = {
   apiKey: "AIzaSyAXTPxNngR3i6wwJv6kfNqJn6jrjKLQgHk",
   authDomain: "fluent-future-academy.firebaseapp.com",
   projectId: "fluent-future-academy",
@@ -13,9 +13,9 @@ const firebaseConfig = {
   databaseURL: "https://fluent-future-academy-default-rtdb.asia-southeast1.firebasedatabase.app"
 };
 
-// Initialize Firebase
+// Initialize backend
 if (typeof firebase !== 'undefined' && !firebase.apps.length) {
-  firebase.initializeApp(firebaseConfig);
+  firebase.initializeApp(appConfig);
 }
 
 const db = firebase.database();
@@ -45,58 +45,86 @@ function escapeHtml(str) {
     .replace(/'/g, "&#039;");
 }
 
+// Time zone used for every date/time shown or exported.
+// null = the device's own time zone (recommended). Example: "Asia/Colombo"
+const DISPLAY_TIMEZONE = null;
+
+// Turns any stored timestamp (ISO string with Z / offset, local string, number, Date)
+// into a real Date object. ISO strings ending in "Z" are UTC and are converted properly.
+function parseTimestamp(ts) {
+  if (ts === null || ts === undefined || ts === "") return null;
+  if (ts instanceof Date) return isNaN(ts) ? null : ts;
+  if (typeof ts === "number") {
+    const dn = new Date(ts < 1e12 ? ts * 1000 : ts);
+    return isNaN(dn) ? null : dn;
+  }
+  const str = String(ts).trim();
+  if (!str) return null;
+
+  // yyyy-mm-dd only  -> local midnight
+  let m = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+
+  // ISO date-time (with or without Z / +05:30)
+  if (/^\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}/.test(str)) {
+    const d = new Date(str.replace(" ", "T"));
+    if (!isNaN(d)) return d;
+  }
+
+  // dd/mm/yyyy or mm/dd/yyyy  (+ optional time, optional AM/PM)
+  m = str.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})(?:[,\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?/i);
+  if (m) {
+    const a1 = +m[1], b1 = +m[2], year = +m[3];
+    let hour = m[4] ? +m[4] : 0;
+    const minute = m[5] ? +m[5] : 0;
+    const second = m[6] ? +m[6] : 0;
+    const ap = m[7] ? m[7].toUpperCase() : "";
+    if (ap === "PM" && hour < 12) hour += 12;
+    if (ap === "AM" && hour === 12) hour = 0;
+    let day, month;
+    if (a1 > 12) { day = a1; month = b1; }
+    else if (b1 > 12) { day = b1; month = a1; }
+    else if (ap) { month = a1; day = b1; }      // en-US style (has AM/PM)
+    else { day = a1; month = b1; }              // dd/mm/yyyy
+    return new Date(year, month - 1, day, hour, minute, second);
+  }
+
+  const parsed = Date.parse(str);
+  return isNaN(parsed) ? null : new Date(parsed);
+}
+
+// Date parts in the display time zone
+function getDateParts(date) {
+  if (DISPLAY_TIMEZONE) {
+    try {
+      const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: DISPLAY_TIMEZONE, year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
+      }).formatToParts(date);
+      const o = {};
+      parts.forEach(p => { o[p.type] = p.value; });
+      return { y: +o.year, mo: +o.month, d: +o.day, h: +o.hour, mi: +o.minute, s: +o.second };
+    } catch (e) { /* fall back to device time */ }
+  }
+  return { y: date.getFullYear(), mo: date.getMonth() + 1, d: date.getDate(),
+           h: date.getHours(), mi: date.getMinutes(), s: date.getSeconds() };
+}
+
+// Output: 25/11/2026, 01:30:45 PM
 function formatTimestamp(ts) {
-  if (!ts && ts !== 0) return "";
-  let date;
-  if (ts instanceof Date && !isNaN(ts)) {
-    date = ts;
-  }
-  else if (typeof ts === 'string') {
-    const str = String(ts).trim();
-    if (/^\d{2}\/\d{2}\/\d{4}/.test(str)) return str;
-    const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2}):(\d{2})/);
-    if (isoMatch) {
-      date = new Date(parseInt(isoMatch[1]), parseInt(isoMatch[2])-1, parseInt(isoMatch[3]),
-                      parseInt(isoMatch[4]), parseInt(isoMatch[5]), parseInt(isoMatch[6]));
-    }
-    else {
-      const usMatch = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4}),\s*(\d{1,2}):(\d{2}):(\d{2})\s*(AM|PM)/i);
-      if (usMatch) {
-        const month = parseInt(usMatch[1], 10) - 1;
-        const day = parseInt(usMatch[2], 10);
-        const year = parseInt(usMatch[3], 10);
-        let hour = parseInt(usMatch[4], 10);
-        const minute = parseInt(usMatch[5], 10);
-        const second = parseInt(usMatch[6], 10);
-        const ampm = usMatch[7].toUpperCase();
-        if (ampm === "PM" && hour !== 12) hour += 12;
-        if (ampm === "AM" && hour === 12) hour = 0;
-        date = new Date(year, month, day, hour, minute, second);
-      }
-      else {
-        const simpleMatch = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-        if (simpleMatch) {
-          date = new Date(parseInt(simpleMatch[3]), parseInt(simpleMatch[1])-1, parseInt(simpleMatch[2]));
-        }
-        else {
-          const parsed = Date.parse(str);
-          if (!isNaN(parsed)) date = new Date(parsed);
-        }
-      }
-    }
-  }
-  if (!date || isNaN(date)) return String(ts);
-  const day = String(date.getDate()).padStart(2, '0');
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const year = date.getFullYear();
-  let hours = date.getHours();
-  const minutes = String(date.getMinutes()).padStart(2, '0');
-  const seconds = String(date.getSeconds()).padStart(2, '0');
-  const ampm = hours >= 12 ? 'PM' : 'AM';
-  hours = hours % 12;
-  hours = hours ? hours : 12;
-  hours = String(hours).padStart(2, '0');
-  return `${day}/${month}/${year}, ${hours}:${minutes}:${seconds} ${ampm}`;
+  if (ts === null || ts === undefined || ts === "") return "";
+  const date = parseTimestamp(ts);
+  if (!date) return String(ts);
+  const p = getDateParts(date);
+  const pad = n => String(n).padStart(2, "0");
+  const ampm = p.h >= 12 ? "PM" : "AM";
+  const h12 = p.h % 12 || 12;
+  return `${pad(p.d)}/${pad(p.mo)}/${p.y}, ${pad(h12)}:${pad(p.mi)}:${pad(p.s)} ${ampm}`;
+}
+
+// "Now" in the same format (used for the "Generated on" line)
+function formatNow() {
+  return formatTimestamp(new Date());
 }
 
 function getSubjectsValue(s) {
@@ -123,6 +151,14 @@ function formatDOB(dobValue) {
     return `${day}-${month}-${usMatch[3]}`;
   }
   return str;
+}
+
+// "Grade 4" -> "4"  (the form keeps "Grade 4", the admin panel shows only the number)
+function formatGrade(g) {
+  if (g === null || g === undefined) return "";
+  const str = String(g).trim();
+  const m = str.match(/\d+/);
+  return m ? m[0] : str;
 }
 
 /* ============================================================ */
@@ -186,8 +222,8 @@ function renderSubmissions(filteredSubs = null) {
           </div>
         </div>
         <div class="submission-actions">
-          <button class="btn-view" data-index="${originalIndex}">👁️ View</button>
-          <button class="btn-delete-single" data-index="${originalIndex}">🗑️ Delete</button>
+          <button class="btn-view" data-index="${originalIndex}">${FFIcons.svg("eye", {size: 16})} View</button>
+          <button class="btn-delete-single" data-index="${originalIndex}">${FFIcons.svg("trash", {size: 16})} Delete</button>
         </div>
       </div>
     `;
@@ -201,6 +237,15 @@ function renderSubmissions(filteredSubs = null) {
     btn.removeEventListener("click", onDeleteClick);
     btn.addEventListener("click", onDeleteClick);
   });
+}
+
+function setRefreshState(text, busy) {
+  const btn = document.getElementById("btnRefresh");
+  if (!btn) return;
+  const label = btn.querySelector(".btn-text");
+  if (label) label.textContent = text;
+  btn.classList.toggle("ff-spin", !!busy);
+  btn.disabled = !!busy;
 }
 
 function onViewClick(e) { 
@@ -235,7 +280,7 @@ function viewDetails(index) {
       <div class="detail-field"><div class="detail-label">Phone</div><div class="detail-value">${escapeHtml(s.phone)}</div></div>
       <div class="detail-field"><div class="detail-label">School</div><div class="detail-value">${escapeHtml(s.school)}</div></div>
       <div class="detail-field full"><div class="detail-label">Current Residential Address</div><div class="detail-value">${escapeHtml(s.address || "—")}</div></div>
-      <div class="detail-field"><div class="detail-label">Grade</div><div class="detail-value">${escapeHtml(s.grade)}</div></div>
+      <div class="detail-field"><div class="detail-label">Grade</div><div class="detail-value">${escapeHtml(formatGrade(s.grade) || "—")}</div></div>
       <div class="detail-field"><div class="detail-label">Subjects</div><div class="detail-value">${escapeHtml(getSubjectsValue(s) || "-")}</div></div>
       <div class="detail-field"><div class="detail-label">Admission No</div><div class="detail-value">${escapeHtml(s.admissionNumber)}</div></div>
       <div class="detail-field"><div class="detail-label">Timestamp</div><div class="detail-value">${escapeHtml(ts)}</div></div>
@@ -254,7 +299,7 @@ function closeModal() {
 }
 
 /* ============================================================ */
-/*  DELETE - Firebase + Google Sheets                           */
+/*  DELETE - Cloud + Google Sheets                           */
 /* ============================================================ */
 function deleteSubmission(index) {
   if (!confirm("Delete this submission?")) return;
@@ -266,13 +311,13 @@ function deleteSubmission(index) {
   const admissionNumber = item.admissionNumber;
   const safeKey = admissionNumber.replace(/[.#$[\]]/g, '_');
 
-  // 1. Update Firebase - mark as deleted
+  // 1. Update Cloud - mark as deleted
   submissionsRef.child(safeKey).update({
     status: "Deleted",
     deletedAt: new Date().toISOString()
   })
-  .then(() => console.log("✅ Firebase: Deleted", admissionNumber))
-  .catch(err => console.error("❌ Firebase delete error:", err));
+  .then(() => console.log("Cloud: Deleted", admissionNumber))
+  .catch(err => console.error("Cloud delete error:", err));
 
   // 2. Sync with Google Sheets (soft delete)
   fetch(WEB_APP_URL, {
@@ -281,8 +326,8 @@ function deleteSubmission(index) {
     headers: { "Content-Type": "application/json" },
     mode: "no-cors"
   })
-  .then(() => console.log("✅ Sheets: Delete synced"))
-  .catch(err => console.error("❌ Sheets delete error:", err));
+  .then(() => console.log("Sheets: Delete synced"))
+  .catch(err => console.error("Sheets delete error:", err));
 
   // 3. Mark as deleted locally
   subs[index].status = "Deleted";
@@ -292,14 +337,14 @@ function deleteSubmission(index) {
 }
 
 /* ============================================================ */
-/*  CLEAR ALL - Firebase + Google Sheets                        */
+/*  CLEAR ALL - Cloud + Google Sheets                        */
 /* ============================================================ */
 function clearAll() {
   if (!confirm("Delete all submissions?")) return;
 
   const subs = loadLocal();
   
-  // 1. Update all in Firebase
+  // 1. Update all in Cloud
   const updates = {};
   subs.forEach(s => {
     const key = (s.admissionNumber || "").replace(/[.#$[\]]/g, '_');
@@ -310,8 +355,8 @@ function clearAll() {
   });
   
   submissionsRef.update(updates)
-    .then(() => console.log("✅ Firebase: All marked deleted"))
-    .catch(err => console.error("❌ Firebase clear error:", err));
+    .then(() => console.log("Cloud: All marked deleted"))
+    .catch(err => console.error("Cloud clear error:", err));
 
   // 2. Sync with Google Sheets
   fetch(WEB_APP_URL, {
@@ -320,8 +365,8 @@ function clearAll() {
     headers: { "Content-Type": "application/json" },
     mode: "no-cors"
   })
-  .then(() => console.log("✅ Sheets: Clear all synced"))
-  .catch(err => console.error("❌ Sheets clear error:", err));
+  .then(() => console.log("Sheets: Clear all synced"))
+  .catch(err => console.error("Sheets clear error:", err));
 
   // 3. Mark all as deleted locally
   subs.forEach(s => s.status = "Deleted");
@@ -331,38 +376,199 @@ function clearAll() {
 }
 
 /* ============================================================ */
-/*  EXPORT CSV                                                  */
+/*  EXPORT EXCEL  (Submission dd-mm-yyyy.xlsx)                  */
 /* ============================================================ */
-function exportCSV() {
+function getExportFileBase() {
+  const p = getDateParts(new Date());
+  const pad = n => String(n).padStart(2, "0");
+  // "/" is not allowed in file names, so the date uses "-"
+  return `Submission ${pad(p.d)}-${pad(p.mo)}-${p.y}`;
+}
+
+function downloadBlob(blob, fileName) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+// dd-mm-yyyy (or any stored format) -> Date at UTC midnight (so Excel shows the same day)
+function dobToExcelDate(dobValue) {
+  const str = formatDOB(dobValue);
+  const m = String(str).match(/^(\d{2})-(\d{2})-(\d{4})$/);
+  if (!m) return null;
+  return new Date(Date.UTC(+m[3], +m[2] - 1, +m[1]));
+}
+
+// Timestamp -> Date whose UTC clock equals the displayed clock (Excel has no time zones)
+function timestampToExcelDate(ts) {
+  const d = parseTimestamp(ts);
+  if (!d) return null;
+  const p = getDateParts(d);
+  return new Date(Date.UTC(p.y, p.mo - 1, p.d, p.h, p.mi, p.s));
+}
+
+async function exportCSV() {
   const subs = loadLocal();
   const activeSubs = subs.filter(s => s.status !== "Deleted");
 
   if (!activeSubs.length) return alert("No submissions!");
 
-  const headers = ["Admission No", "Name", "Age", "DOB", "Gender", "Email", "Phone", "School", "Address", "Grade", "Subjects", "Comments", "Timestamp"];
-  const rows = activeSubs.map(s => [
+  if (typeof ExcelJS === "undefined") {
+    exportCSVFallback(activeSubs);
+    return;
+  }
+
+  try {
+    const COLS = [
+      { header: "No",             width: 6,  align: "center" },
+      { header: "Admission No",   width: 15, align: "center" },
+      { header: "Student Name",   width: 28, align: "left"   },
+      { header: "Age",            width: 7,  align: "center" },
+      { header: "Date of Birth",  width: 15, align: "center" },
+      { header: "Gender",         width: 10, align: "center" },
+      { header: "Email",          width: 32, align: "left"   },
+      { header: "Phone",          width: 16, align: "center" },
+      { header: "School",         width: 28, align: "left"   },
+      { header: "Grade",          width: 8,  align: "center" },
+      { header: "Subjects",       width: 26, align: "left"   },
+      { header: "Address",        width: 36, align: "left"   },
+      { header: "Comments",       width: 36, align: "left"   },
+      { header: "Submitted On",   width: 22, align: "center" }
+    ];
+    const lastColLetter = String.fromCharCode(64 + COLS.length); // N
+    const HEADER_ROW = 4;
+
+    const wb = new ExcelJS.Workbook();
+    wb.creator = "Fluent Future Academy";
+    wb.created = new Date();
+
+    const ws = wb.addWorksheet("Submissions", {
+      views: [{ state: "frozen", ySplit: HEADER_ROW, xSplit: 3, showGridLines: false }],
+      pageSetup: { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
+    });
+    COLS.forEach((c, i) => { ws.getColumn(i + 1).width = c.width; });
+
+    const thin = { style: "thin", color: { argb: "FFCBD5E1" } };
+    const border = { top: thin, left: thin, bottom: thin, right: thin };
+
+    // Title
+    ws.mergeCells(`A1:${lastColLetter}1`);
+    const title = ws.getCell("A1");
+    title.value = "Fluent Future Academy  -  Student Submissions";
+    title.font = { name: "Calibri", size: 18, bold: true, color: { argb: "FFFFFFFF" } };
+    title.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+    title.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1B5E20" } };
+    ws.getRow(1).height = 36;
+
+    // Sub title
+    ws.mergeCells(`A2:${lastColLetter}2`);
+    const sub = ws.getCell("A2");
+    sub.value = `Exported on ${formatNow()}     |     Total students: ${activeSubs.length}     |     fluentfuture.edu.lk`;
+    sub.font = { name: "Calibri", size: 11, italic: true, color: { argb: "FF166534" } };
+    sub.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+    sub.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF0FDF4" } };
+    ws.getRow(2).height = 22;
+    ws.getRow(3).height = 8;
+
+    // Header row
+    const headerRow = ws.getRow(HEADER_ROW);
+    COLS.forEach((c, i) => {
+      const cell = headerRow.getCell(i + 1);
+      cell.value = c.header;
+      cell.font = { name: "Calibri", size: 11, bold: true, color: { argb: "FFFFFFFF" } };
+      cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF2F8F3A" } };
+      cell.border = border;
+    });
+    headerRow.height = 28;
+
+    // Data rows
+    activeSubs.forEach((s, idx) => {
+      const ageNum = parseInt(s.age, 10);
+      const gradeText = formatGrade(s.grade);
+      const gradeNum = /^\d+$/.test(gradeText) ? parseInt(gradeText, 10) : gradeText;
+      const dobDate = dobToExcelDate(s.dob);
+      const tsDate = timestampToExcelDate(s.timestamp);
+
+      const values = [
+        idx + 1,
+        s.admissionNumber || "",
+        s.name || "",
+        isNaN(ageNum) ? (s.age || "") : ageNum,
+        dobDate || formatDOB(s.dob) || "",
+        s.gender || "",
+        s.email || "",
+        String(s.phone || ""),
+        s.school || "",
+        gradeNum,
+        getSubjectsValue(s) || "",
+        s.address || "",
+        (s.message || "").replace(/\r?\n/g, " "),
+        tsDate || formatTimestamp(s.timestamp) || ""
+      ];
+
+      const row = ws.getRow(HEADER_ROW + 1 + idx);
+      const zebra = idx % 2 === 1 ? "FFF8FAFC" : "FFFFFFFF";
+      values.forEach((v, i) => {
+        const cell = row.getCell(i + 1);
+        cell.value = v;
+        cell.font = { name: "Calibri", size: 11, color: { argb: "FF1E293B" }, bold: i === 1 };
+        cell.alignment = { vertical: "middle", horizontal: COLS[i].align, wrapText: true };
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: zebra } };
+        cell.border = border;
+      });
+      row.getCell(5).numFmt = "dd/mm/yyyy";
+      row.getCell(8).numFmt = "@";
+      row.getCell(14).numFmt = "dd/mm/yyyy hh:mm AM/PM";
+      row.height = 24;
+    });
+
+    // Filter on header row
+    ws.autoFilter = {
+      from: { row: HEADER_ROW, column: 1 },
+      to: { row: HEADER_ROW + activeSubs.length, column: COLS.length }
+    };
+
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buffer], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    });
+    downloadBlob(blob, getExportFileBase() + ".xlsx");
+  } catch (err) {
+    console.error("[EXPORT] Excel export failed, using CSV fallback:", err);
+    exportCSVFallback(activeSubs);
+  }
+}
+
+// Fallback only if the Excel library could not be loaded
+function exportCSVFallback(activeSubs) {
+  const headers = ["No", "Admission No", "Student Name", "Age", "Date of Birth", "Gender", "Email", "Phone", "School", "Grade", "Subjects", "Address", "Comments", "Submitted On"];
+  const rows = activeSubs.map((s, i) => [
+    i + 1,
     s.admissionNumber || "",
     s.name || "",
     s.age || "",
-    s.dob || "",
+    formatDOB(s.dob) || "",
     s.gender || "",
     s.email || "",
-    s.phone || "",
+    s.phone ? "\t" + s.phone : "",
     s.school || "",
-    s.address || "",
-    s.grade || "",
+    formatGrade(s.grade) || "",
     getSubjectsValue(s) || "",
-    (s.message || "").replace(/\n/g, " "),
+    (s.address || "").replace(/\r?\n/g, " "),
+    (s.message || "").replace(/\r?\n/g, " "),
     formatTimestamp(s.timestamp) || ""
   ]);
-  const csv = [headers].concat(rows).map(r => r.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "submissions.csv";
-  a.click();
-  URL.revokeObjectURL(url);
+  const csv = [headers].concat(rows)
+    .map(r => r.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(","))
+    .join("\r\n");
+  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+  downloadBlob(blob, getExportFileBase() + ".csv");
 }
 
 /* ============================================================ */
@@ -370,10 +576,12 @@ function exportCSV() {
 /* ============================================================ */
 function buildA4HTML(s) {
   const ts = formatTimestamp(s.timestamp) || "";
+  const generatedAt = formatNow();
   const subjects = getSubjectsValue(s) || "—";
+  const ic = (name, size, color) => FFIcons.svg(name, { size: size, color: color, stroke: 2 });
   const logoPath = "IMG/logo.jpeg";
 
-  const fallbackSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%234CAF50'/%3E%3Cstop offset='100%25' stop-color='%232f8f3a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='24' cy='24' r='24' fill='url(%23g)'/%3E%3Ctext x='24' y='30' text-anchor='middle' fill='white' font-size='20' font-weight='bold' font-family='Arial'%3EFF%3C/text%3E%3C/svg%3E";
+  const fallbackSvg = "data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2748%27 height=%2748%27%3E%3Cdefs%3E%3ClinearGradient id=%27g%27 x1=%270%25%27 y1=%270%25%27 x2=%27100%25%27 y2=%27100%25%27%3E%3Cstop offset=%270%25%27 stop-color=%27%234CAF50%27/%3E%3Cstop offset=%27100%25%27 stop-color=%27%232f8f3a%27/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx=%2724%27 cy=%2724%27 r=%2724%27 fill=%27url(%23g)%27/%3E%3Ctext x=%2724%27 y=%2730%27 text-anchor=%27middle%27 fill=%27white%27 font-size=%2720%27 font-weight=%27bold%27 font-family=%27Arial%27%3EFF%3C/text%3E%3C/svg%3E";
 
   return `
 <div id="a4page" style="width:794px;height:1123px;background:#f8fafb;font-family:'Segoe UI',Arial,sans-serif;color:#1a202c;position:relative;overflow:hidden;box-sizing:border-box;margin:0;padding:0;line-height:1.4;">
@@ -388,7 +596,7 @@ function buildA4HTML(s) {
     <div style="flex:1;min-width:0;">
       <div style="font-size:22px;font-weight:800;color:#1b5e20;letter-spacing:1px;line-height:1.2;">FLUENT FUTURE ACADEMY</div>
       <div style="font-size:12px;color:#64748b;font-style:italic;margin-top:3px;letter-spacing:0.3px;">Shaping Minds, Building Futures</div>
-      <div style="font-size:11px;color:#94a3b8;margin-top:4px;font-weight:500;">📞 +94 768 980 815 &nbsp;|&nbsp; ✉️ fluentfutureacademylk@gmail.com</div>
+      <div style="font-size:11px;color:#94a3b8;margin-top:4px;font-weight:500;"><span style="display:inline-flex;align-items:center;gap:5px;vertical-align:middle;">${ic("phone",12,"#64748b")}+94 768 980 815</span> &nbsp;|&nbsp; <span style="display:inline-flex;align-items:center;gap:5px;vertical-align:middle;">${ic("mail",12,"#64748b")}fluentfutureacademylk@gmail.com</span></div>
     </div>
     <div style="background:linear-gradient(135deg,#1b5e20,#2f8f3a);color:#fff;padding:14px 18px;border-radius:10px;text-align:center;box-shadow:0 4px 15px rgba(27,94,32,0.25);flex-shrink:0;min-width:130px;">
       <div style="font-size:10px;text-transform:uppercase;letter-spacing:1.2px;opacity:0.9;font-weight:700;">Admission No</div>
@@ -403,7 +611,7 @@ function buildA4HTML(s) {
 
     <div style="margin-bottom:16px;background:#ffffff;border-radius:10px;border:1px solid #e2e8f0;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.04);">
       <div style="display:flex;align-items:center;gap:8px;padding:10px 16px;background:linear-gradient(90deg,#f0fdf4,#ffffff);border-bottom:2px solid #bbf7d0;">
-        <span style="font-size:16px;">👤</span>
+        <span style="display:flex;align-items:center;">${ic("user",18,"#166534")}</span>
         <span style="font-size:11px;font-weight:800;color:#166534;text-transform:uppercase;letter-spacing:1px;">Personal Information</span>
       </div>
       <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:12px;padding:14px 16px;">
@@ -428,7 +636,7 @@ function buildA4HTML(s) {
 
     <div style="margin-bottom:16px;background:#ffffff;border-radius:10px;border:1px solid #e2e8f0;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.04);">
       <div style="display:flex;align-items:center;gap:8px;padding:10px 16px;background:linear-gradient(90deg,#f0fdf4,#ffffff);border-bottom:2px solid #bbf7d0;">
-        <span style="font-size:16px;">📞</span>
+        <span style="display:flex;align-items:center;">${ic("phone",18,"#166534")}</span>
         <span style="font-size:11px;font-weight:800;color:#166534;text-transform:uppercase;letter-spacing:1px;">Contact Information</span>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:14px 16px;">
@@ -457,13 +665,13 @@ function buildA4HTML(s) {
 
     <div style="margin-bottom:16px;background:#ffffff;border-radius:10px;border:1px solid #e2e8f0;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.04);">
       <div style="display:flex;align-items:center;gap:8px;padding:10px 16px;background:linear-gradient(90deg,#f0fdf4,#ffffff);border-bottom:2px solid #bbf7d0;">
-        <span style="font-size:16px;">📚</span>
+        <span style="display:flex;align-items:center;">${ic("book-open",18,"#166534")}</span>
         <span style="font-size:11px;font-weight:800;color:#166534;text-transform:uppercase;letter-spacing:1px;">Academic Information</span>
       </div>
       <div style="display:grid;grid-template-columns:0.6fr 1.4fr;gap:12px;padding:14px 16px;">
         <div style="background:#f8fafb;border:1px solid #e2e8f0;border-radius:6px;padding:10px 12px;">
           <div style="font-size:9px;color:#94a3b8;text-transform:uppercase;font-weight:700;margin-bottom:3px;letter-spacing:0.5px;">Grade</div>
-          <div style="font-size:14px;color:#1a202c;font-weight:700;">${escapeHtml(s.grade || "—")}</div>
+          <div style="font-size:14px;color:#1a202c;font-weight:700;">${escapeHtml(formatGrade(s.grade) || "—")}</div>
         </div>
         <div style="background:#f8fafb;border:1px solid #e2e8f0;border-radius:6px;padding:10px 12px;">
           <div style="font-size:9px;color:#94a3b8;text-transform:uppercase;font-weight:700;margin-bottom:3px;letter-spacing:0.5px;">Selected Subjects</div>
@@ -474,7 +682,7 @@ function buildA4HTML(s) {
 
     <div style="margin-bottom:16px;background:#ffffff;border-radius:10px;border:1px solid #e2e8f0;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.04);">
       <div style="display:flex;align-items:center;gap:8px;padding:10px 16px;background:linear-gradient(90deg,#f0fdf4,#ffffff);border-bottom:2px solid #bbf7d0;">
-        <span style="font-size:16px;">📝</span>
+        <span style="display:flex;align-items:center;">${ic("pencil",18,"#166534")}</span>
         <span style="font-size:11px;font-weight:800;color:#166534;text-transform:uppercase;letter-spacing:1px;">Additional Comments</span>
       </div>
       <div style="padding:14px 16px;">
@@ -501,7 +709,7 @@ function buildA4HTML(s) {
 
   <div style="position:absolute;bottom:24px;left:32px;right:32px;z-index:1;">
     <div style="text-align:center;font-size:9px;color:#94a3b8;line-height:1.6;border-top:1px solid #e2e8f0;padding-top:8px;">
-      <div>📅 Generated on: ${escapeHtml(ts)} &nbsp;|&nbsp; Fluent Future Academy &nbsp;|&nbsp; www.fluentfuture.com</div>
+      <div style="display:flex;align-items:center;justify-content:center;gap:6px;">${ic("clock",11,"#94a3b8")}<span>Generated on: ${escapeHtml(generatedAt)} &nbsp;|&nbsp; Fluent Future Academy &nbsp;|&nbsp; fluentfuture.edu.lk</span></div>
       <div style="margin-top:2px;">This is a computer generated document. No signature required for digital copy.</div>
     </div>
   </div>
@@ -579,39 +787,39 @@ async function downloadImage() {
 }
 
 /* ============================================================ */
-/*  FIREBASE REALTIME SYNC - Primary Data Source                */
+/*  CLOUD REALTIME SYNC - Primary Data Source                   */
 /* ============================================================ */
-function setupFirebaseSync() {
-  console.log("[SYNC] 🔥 Setting up Firebase Realtime sync...");
+function setupCloudSync() {
+  console.log("[SYNC] Setting up Cloud Realtime sync...");
   
   submissionsRef.on('value', (snapshot) => {
-    console.log("[SYNC] 📡 Firebase data received");
+    console.log("[SYNC] Cloud data received");
     const data = snapshot.val();
     
     if (!data) {
-      console.log("[SYNC] ⚠️ No data in Firebase, trying Google Sheets fallback...");
+      console.log("[SYNC] No data in Cloud, trying Google Sheets fallback...");
       fetchFromGoogleSheets();
       return;
     }
     
-    // Convert Firebase object to array
-    const firebaseSubs = Object.entries(data).map(([key, value]) => ({
+    // Convert Cloud object to array
+    const cloudSubs = Object.entries(data).map(([key, value]) => ({
       ...value,
-      firebaseKey: key
+      cloudKey: key
     })).filter(s => s.status !== "Deleted");
     
-    console.log("[SYNC] ✅ Firebase submissions count:", firebaseSubs.length);
+    console.log("[SYNC] Cloud submissions count:", cloudSubs.length);
     
-    // Merge with local - Firebase is the SOURCE OF TRUTH
+    // Merge with local - Cloud is the SOURCE OF TRUTH
     const local = loadLocal();
     const merged = [...local];
     
-    firebaseSubs.forEach(fbSub => {
-      const existingIndex = merged.findIndex(x => x.admissionNumber === fbSub.admissionNumber);
+    cloudSubs.forEach(cloudSub => {
+      const existingIndex = merged.findIndex(x => x.admissionNumber === cloudSub.admissionNumber);
       if (existingIndex !== -1) {
-        merged[existingIndex] = fbSub; // Update existing
+        merged[existingIndex] = cloudSub; // Update existing
       } else {
-        merged.push(fbSub); // Add new
+        merged.push(cloudSub); // Add new
       }
     });
     
@@ -622,8 +830,8 @@ function setupFirebaseSync() {
     renderSubmissions();
     
   }, (err) => {
-    console.error("[SYNC] ❌ Firebase error:", err);
-    console.log("[SYNC] 🔄 Falling back to Google Sheets...");
+    console.error("[SYNC] Cloud error:", err);
+    console.log("[SYNC] Falling back to Google Sheets...");
     fetchFromGoogleSheets();
   });
 }
@@ -632,11 +840,7 @@ function setupFirebaseSync() {
 /*  GOOGLE SHEETS FALLBACK                                      */
 /* ============================================================ */
 function fetchFromGoogleSheets() {
-  const btnRefresh = document.getElementById("btnRefresh");
-  if (btnRefresh) {
-    btnRefresh.innerText = "🔄 Loading...";
-    btnRefresh.disabled = true;
-  }
+  setRefreshState("Loading...", true);
 
   fetch(WEB_APP_URL + "?action=getAll")
     .then(async r => {
@@ -670,7 +874,7 @@ function fetchFromGoogleSheets() {
         throw new Error("Invalid data format");
       }
 
-      console.log("[SHEETS] ✅ Rows received:", rows.length);
+      console.log("[SHEETS] Rows received:", rows.length);
 
       const local = loadLocal();
       const existing = new Set(local.map(x => x.admissionNumber));
@@ -705,27 +909,24 @@ function fetchFromGoogleSheets() {
       renderSubmissions();
     })
     .catch(err => {
-      console.error("[SHEETS] ❌ Fetch failed:", err);
+      console.error("[SHEETS] Fetch failed:", err);
       renderSubmissions(); // Show local data only
     })
     .finally(() => {
-      if (btnRefresh) {
-        btnRefresh.innerText = "🔄 Refresh";
-        btnRefresh.disabled = false;
-      }
+      setRefreshState("Refresh", false);
     });
 }
 
 /* ============================================================ */
-/*  FIREBASE AUTH GUARD & LOGOUT                                */
+/*  AUTH GUARD & LOGOUT                                         */
 /* ============================================================ */
 function initAuthGuard() {
   const authOverlay = document.getElementById("authChecking");
 
   if (typeof firebase === 'undefined' || !firebase.auth) {
-    console.error("[AUTH] ❌ Firebase not loaded!");
+    console.error("[AUTH] Cloud not loaded!");
     if (authOverlay) {
-      authOverlay.innerHTML = '<div style="color:#f44336;font-weight:600;">⚠️ Firebase failed to load. Please refresh.</div>';
+      authOverlay.innerHTML = '<div style="color:#f44336;font-weight:600;display:flex;align-items:center;gap:8px;font-size:16px;">' + FFIcons.svg("alert-triangle", {size: 20}) + 'Failed to load. Please refresh the page.</div>';
     }
     setTimeout(() => {
       window.location.replace("Naz235.html");
@@ -738,8 +939,8 @@ function initAuthGuard() {
       window.location.replace("Naz235.html");
     } else {
       if (authOverlay) authOverlay.classList.add("hidden");
-      // Start Firebase sync after successful auth
-      setupFirebaseSync();
+      // Start Cloud sync after successful auth
+      setupCloudSync();
     }
   });
 
@@ -749,7 +950,7 @@ function initAuthGuard() {
       window.location.replace("Naz235.html");
     } else {
       if (authOverlay) authOverlay.classList.add("hidden");
-      setupFirebaseSync();
+      setupCloudSync();
     }
   }, 3000);
 }
@@ -757,7 +958,7 @@ function initAuthGuard() {
 function handleLogout() {
   if (!confirm("Are you sure you want to logout?")) return;
 
-  // Unsubscribe from Firebase listeners before logout
+  // Unsubscribe from Cloud listeners before logout
   submissionsRef.off();
 
   firebase.auth().signOut().then(() => {
@@ -786,12 +987,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const btnRefresh = document.getElementById("btnRefresh");
   if (btnRefresh) {
     btnRefresh.addEventListener("click", () => {
-      btnRefresh.innerText = "🔄 Syncing...";
-      btnRefresh.disabled = true;
-      // Force Firebase re-sync
+      setRefreshState("Syncing...", true);
+      // Force cloud re-sync
       submissionsRef.once('value').then(() => {
-        btnRefresh.innerText = "🔄 Refresh";
-        btnRefresh.disabled = false;
+        setRefreshState("Refresh", false);
       }).catch(() => {
         // Fallback to Sheets
         fetchFromGoogleSheets();
@@ -813,6 +1012,6 @@ document.addEventListener("DOMContentLoaded", () => {
   if (searchInput) searchInput.addEventListener("input", filterSubmissions);
   if (btnClearSearch) btnClearSearch.addEventListener("click", clearSearch);
 
-  // Initial render (will be updated by Firebase sync)
+  // Initial render (will be updated by Cloud sync)
   renderSubmissions();
 });
