@@ -5,9 +5,9 @@
 const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyDQ6U8AePO5mwcLEwj1ZjCZyYGYD84KTA-6eqPNEXTpZe4GSe5MmjbQx1IPHQM80E/exec";
 
 // ============================================
-// FIREBASE CONFIG (Same as admin.js)
+// CLOUD CONFIG (Same as admin.js)
 // ============================================
-const firebaseConfig = {
+const appConfig = {
   apiKey: "AIzaSyAXTPxNngR3i6wwJv6kfNqJn6jrjKLQgHk",
   authDomain: "fluent-future-academy.firebaseapp.com",
   projectId: "fluent-future-academy",
@@ -18,7 +18,7 @@ const firebaseConfig = {
 };
 
 if (typeof firebase !== 'undefined' && !firebase.apps.length) {
-  firebase.initializeApp(firebaseConfig);
+  firebase.initializeApp(appConfig);
 }
 const db = firebase.database();
 const submissionsRef = db.ref('submissions');
@@ -224,6 +224,7 @@ function initCalendar() {
     dobInput.value = `${dd}-${mm}-${yyyy}`;
     dobInput.classList.add("has-value");
     closeCalendar();
+    dobInput.blur(); // remove focus highlight after a date is chosen
   }
 
   function openCalendar() {
@@ -357,7 +358,7 @@ document.addEventListener("DOMContentLoaded", function () {
       grade: grade,
       message: message,
       admissionNumber: admissionNumber,
-      timestamp: new Date().toLocaleString()
+      timestamp: new Date().toISOString()
     };
 
     // Save locally
@@ -382,16 +383,16 @@ document.addEventListener("DOMContentLoaded", function () {
     };
 
     // ============================================
-    // 🔥 FIREBASE CLOUD SAVE (NEW!)
+    // CLOUD SAVE
     // ============================================
     const safeKey = admissionNumber.replace(/[.#$[\]]/g, '_');
-    const firebaseData = {
+    const cloudData = {
       ...sheetData,
       timestamp: new Date().toISOString()
     };
-    submissionsRef.child(safeKey).set(firebaseData)
-      .then(() => console.log("✅ Firebase: Saved", admissionNumber))
-      .catch(err => console.error("❌ Firebase save error:", err));
+    submissionsRef.child(safeKey).set(cloudData)
+      .then(() => console.log("Cloud: saved", admissionNumber))
+      .catch(err => console.error("Cloud save error:", err));
     // ============================================
 
     fetch(WEB_APP_URL, {
