@@ -2,10 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <title>Fluent Future Admission Form</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" type="text/css" href="style.css">
   <link rel="icon" type="image/png" href="IMG/logo.jpeg">
 </head>
@@ -23,14 +26,14 @@
     <form id="admissionForm">
 
       <label for="name">Full Name:</label>
-      <input type="text" id="name" name="name" placeholder="Enter the name of student" required>
+      <input type="text" id="name" name="name" placeholder="Student's full name" autocomplete="name" autocapitalize="words" enterkeyhint="next" required>
 
       <label for="age">Age:</label>
-      <input type="number" id="age" name="age" placeholder="Select age" required>
+      <input type="number" id="age" name="age" placeholder="e.g. 10" inputmode="numeric" enterkeyhint="next" required>
 
       <label for="dob">Date of Birth:</label>
       <div class="dob-wrapper">
-        <input type="text" id="dob" name="dob" placeholder="dd-mm-yyyy" readonly required>
+        <input type="text" id="dob" name="dob" placeholder="Select date of birth" inputmode="none" autocomplete="off" readonly required>
         <span class="dob-icon">📅</span>
         <div class="custom-calendar" id="customCalendar">
           <div class="cal-header">
@@ -75,16 +78,16 @@
       </div>
 
       <label for="email">Email:</label>
-      <input type="email" id="email" name="email" placeholder="Enter valid E-mail" required>
+      <input type="email" id="email" name="email" placeholder="name@example.com" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" enterkeyhint="next" required>
 
       <label for="phone">Phone Number:</label>
-      <input type="tel" id="phone" name="phone" placeholder="Enter a valid phone number" required>
+      <input type="tel" id="phone" name="phone" placeholder="e.g. 077 123 4567" autocomplete="tel" inputmode="tel" enterkeyhint="next" required>
 
       <label for="school">School:</label>
-      <input type="text" id="school" name="school" placeholder="Enter school name" required>
+      <input type="text" id="school" name="school" placeholder="Name of the school" autocomplete="organization" autocapitalize="words" enterkeyhint="next" required>
 
       <label for="address">Current Residential Address:</label>
-      <textarea id="address" name="address" placeholder="Enter your current residential address" rows="3"></textarea>
+      <textarea id="address" name="address" placeholder="House no., street, city" autocomplete="street-address" rows="3"></textarea>
 
       <label>Select Subjects:</label>
       <div class="subjects-box">
@@ -111,7 +114,8 @@
       </div>
 
       <label for="grade">Select Grade:</label>
-      <select id="grade" name="grade">
+      <select id="grade" name="grade" required>
+        <option value="" disabled selected>Select grade</option>
         <option value="Grade 1">Grade 1</option>
         <option value="Grade 2">Grade 2</option>
         <option value="Grade 3">Grade 3</option>
@@ -125,7 +129,7 @@
       </select>
 
       <label for="message">Additional Comments:</label>
-      <textarea id="message" name="message" placeholder="Write your comments here"></textarea>
+      <textarea id="message" name="message" rows="3" placeholder="Anything we should know? (optional)"></textarea>
 
       <!-- Submit Button -->
       <button type="submit" class="submit-btn" id="submitBtn">Submit</button>
@@ -135,7 +139,7 @@
 
   <footer class="footer">
     <div class="footer-container">
-      <p>&copy; 2026 https://fluentfuture.edu.lk All rights reserved.</p>
+      <p>&copy; 2026 fluentfuture.edu.lk. All rights reserved.</p>
       <div class="footer-links">
         <a href="about.html" target="_blank">About</a> |
         <a href="contact.html" target="_blank">Contact</a>
