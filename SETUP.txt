@@ -1,0 +1,8 @@
+FLUENT FUTURE - NO STUDENT LOCAL STORAGE
+
+1. Before replacing files, export current Admin Panel records and verify all required records exist in Firebase. If any exist only in old browser storage or Sheets, back up and reconcile them privately before clearing any old browser data.
+2. Keep your existing Firebase Rules and lastAdmissionNumber value. Replace script.js, admin.js, form.html and admin.html together and deploy. No database migration required.
+3. This patch does not write student records to localStorage/sessionStorage. Admin reads Firebase only and uses temporary page memory. Google Sheets backup requests remain; no Sheets read fallback. Login/theme preferences are untouched.
+4. Old localStorage data is not automatically deleted to avoid losing local-only records. Once backed up, on each previously used browser/device open the website, DevTools > Application > Local Storage > site origin and delete only the submissions key (and the obsolete lastAdmissionNumber key if present). Other devices need their own cleanup. Never delete the Firebase counter.
+5. Test dummy admissions on two devices, Admin view/search/edit/delete and PDF/Excel export. Check Application > Local Storage for no new submissions key. Existing thank-you page is not included in supplied source; verify it displays the ID from the URL.
+6. Firebase rules, live database, Google Sheets endpoint and full browser flow were not tested. Sheets backup remains best effort, and existing endpoint access should be secured independently.
