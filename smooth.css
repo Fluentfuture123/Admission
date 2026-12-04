@@ -1,0 +1,60 @@
+/* ============================================ */
+/* FLUENT FUTURE - ULTRA SMOOTH LAYER           */
+/* Shared by every page                         */
+/* ============================================ */
+
+/* Smooth page-to-page transitions (Chrome / Edge / Safari 18+) */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: ffFadeOut 0.22s ease both; }
+::view-transition-new(root) { animation: ffFadeIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes ffFadeOut { to { opacity: 0; } }
+@keyframes ffFadeIn { from { opacity: 0; } }
+
+html {
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
+  scrollbar-width: thin;
+  scrollbar-color: #a7d8ab transparent;
+}
+
+/* Soft first paint */
+body { animation: ffPageIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+@keyframes ffPageIn { from { opacity: 0; } }
+
+/* Thin, modern scrollbars */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #b7dfba; border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background: #81C784; }
+
+/* GPU-friendly moving things */
+.particle, .sticker, .float-decor, .float-element, .decoration, .bg-orb, .bg-decoration,
+.arrow-btn, .logo-ring, .logo-glow {
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* Tactile press feedback on every button */
+.btn-control:active, .btn-view:active, .btn-delete-single:active, .btn-edit-single:active,
+.btn-modal:active, .submit-btn:active, .nav-btn:active, .login-btn:active,
+.cal-btn:active, .cal-day:active, .grade-chip:active, .contact-card:active {
+  transform: scale(0.96);
+  transition-duration: 0.08s;
+}
+
+/* Clear keyboard focus */
+:focus-visible { outline: 3px solid rgba(76, 175, 80, 0.45); outline-offset: 2px; }
+input:focus-visible, textarea:focus-visible, select:focus-visible { outline: none; }
+
+/* Long lists render only when visible */
+.submission-item { content-visibility: auto; contain-intrinsic-size: auto 150px; }
+
+/* Re-renders must never replay the entrance animation */
+#submissionsList.no-anim .submission-item { animation: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  body { animation: none; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+}
