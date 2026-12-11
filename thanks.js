@@ -6,7 +6,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const admissionMessage = document.getElementById('admissionMessage');
   
   if (admissionId) {
-    admissionMessage.innerHTML = `<strong>Your Admission ID:</strong><br>${admissionId}<br><br>Please save this ID for your records. You will need it for any future correspondence.`;
+    admissionMessage.innerHTML = `<strong>Your Admission ID:</strong><br><span id="admissionNumber"></span><br><br>Please save this ID for your records. You will need it for any future correspondence.`;
+    document.getElementById("admissionNumber").textContent = admissionId;
   }
   
   // Log all stored submissions (for debugging)
