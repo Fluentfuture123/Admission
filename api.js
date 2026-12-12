@@ -1,0 +1,223 @@
+(function(){
+'use strict';
+class Invalid extends Error {}
+function check(ok,message='Invalid request'){if(!ok)throw new Invalid(message)}
+function key(id){
+  check(typeof id==='string'&&/^[^.#$\[\]/\x00-\x1f\x7f]{1,128}$/.test(id)&&!(id in Object.prototype),'Invalid ID');
+  return id;
+}
+function str(v,n=120,optional=false){
+  check(typeof v==='string'&&v.length<=n&&(optional||v.trim()),'Missing or invalid field');
+  return v.trim();
+}
+function date(v){
+  check(/^\d{4}-\d\d-\d\d$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v,'Invalid date');
+  return v;
+}
+const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Colombo'});
+function amount(v){
+  check(/^\d{1,10}(\.\d{1,2})?$/.test(String(v)),'Use a non-negative amount with up to two decimals');
+  return Number(v);
+}
+function link(v){
+  if(!v)return '';
+  check(URL.canParse(str(v,2048))&&new URL(v).protocol==='https:','Use a valid HTTPS link');
+  return v;
+}
+function pick(o,fields){return Object.fromEntries(fields.split(' ').filter(k=>Object.hasOwn(o,k)).map(k=>[k,o[k]]))}
+function phone(v){return String(v||'').replace(/\D/g,'').replace(/^00/,'').replace(/^0/,'94')}
+function person(d){
+  const data=pick(d,'name age dob gender email phone school address subjects grade message');
+  for(const k of Object.keys(data))data[k]=str(data[k],k==='message'?4000:500,true);
+  for(const k of ['name','age','dob','gender','email','phone'])str(data[k],180);
+  return data;
+}
+function student(r,id){
+  const a=r.submissions?.[key(id)],s=r.students?.[id];
+  if(a?.status==='Deleted'||(!a&&!s))return;
+  return {classId:'',totalFee:0,paidFee:0,status:'active',...pick(a||{},'name phone grade admissionNumber'),...s};
+}
+function roster(r){
+  const rows={};
+  for(const id of new Set([...Object.keys(r.submissions||{}),...Object.keys(r.students||{})])){
+    const s=student(r,id);
+    if(s)rows[id]=s;
+  }
+  return rows;
+}
+const grade=p=>p>=75?'A':p>=65?'B':p>=55?'C':p>=40?'S':'F';
+const names='students submissions classes attendance timetables fees assessments certificates audit_logs'.split(' ');
+function view(r){
+  for(const [id,s] of Object.entries(r.submissions)){
+    if(s?.timestamp)r.audit_logs['form-'+id]={action:'create',targetType:'student',targetId:id,details:'Admission record',performedBy:'public-form',timestamp:Date.parse(s.timestamp)||0};
+  }
+  return {...pick(r,names.filter(k=>k!=='submissions').join(' ')),students:roster(r)}}
+function verify(c){return c?.isValid===true?pick(c,'studentName className issueDate grade verificationCode isValid'):{isValid:false}}
+async function mutate(r,action,d,user,nonce=crypto.randomUUID()){
+  const uid=user.uid;
+  const timestamp=Date.now(),by=uid||'public-form';
+  let seq=0;
+  function logAudit(action,targetType,targetId,details){
+    (r.audit_logs??={})[nonce+'-'+seq++]={action,targetType,targetId,details,performedBy:by,timestamp};
+    r.revision=nonce;
+  }
+  const id=d.id===undefined?undefined:key(d.id),cid=d.classId?key(d.classId):'';
+  const c=cid&&r.classes?.[cid],s=id&&student(r,id);
+  const active=x=>x&&x.status==='active'&&x.classId===cid;
+  const ensureStudent=i=>{
+    const x=student(r,key(i));check(x,'Student unavailable');
+    return (r.students??={})[i]??={...x,photoUrl:'',bloodGroup:'',parentPhone:x.phone||''};
+  };
+  switch(action){
+    case 'edit':{
+      check(s&&r.submissions?.[id]);
+      const p=person(d.changes),x=ensureStudent(id);
+      if(x.parentPhone===s.phone)x.parentPhone=p.phone;
+      Object.assign(x,pick(p,'name phone grade'));
+      Object.assign(r.submissions[id],p,{editedAt:new Date(timestamp).toISOString()});
+      logAudit('edit','student',id,'Admission details');
+      break;
+    }
+    case 'remove':
+      check(Array.isArray(d.ids)&&d.ids.length);
+      for(const i of d.ids){
+        check(r.submissions?.[key(i)]);
+        const x=ensureStudent(i);
+        x.status='dropped';
+        Object.assign(r.submissions[i],{status:'Deleted',deletedAt:new Date(timestamp).toISOString()});
+        logAudit('delete','student',i,'Soft deletion');
+      }break;
+    case 'profile':{
+      check(s&&(!cid||c));
+      const x=ensureStudent(id);
+      check(['active','dropped'].includes(d.status));
+      const parentPhone=str(d.parentPhone,24);
+      check(/^\d{8,15}$/.test(phone(parentPhone)),'Enter the registered phone with country code');
+      const documents={};
+      for(const k of ['identity','birth','marks'])documents[k]=link(d[k]);
+      Object.assign(x,{classId:cid,status:d.status,bloodGroup:str(d.bloodGroup,12,true),parentPhone,photoUrl:link(d.photoUrl),documents:{...x.documents,...documents}});
+      logAudit('edit','student',id,d.status+' • '+(cid||'Unassigned'));break;
+    }
+    case 'class':{
+      check(!cid||c);
+      const i=cid||nonce;
+      (r.classes??={})[i]={...c,name:str(d.name),teacherName:str(d.teacherName),roomNumber:str(d.roomNumber),scheduleDays:c?.scheduleDays||[],startTime:c?.startTime||'',endTime:c?.endTime||''};
+      logAudit(c?'edit':'create','class',i,d.name);return {classId:i};
+    }
+    case 'material':case 'removeMaterial':{
+      check(c);
+      if(action==='material')(c.studyMaterials??={})[nonce]={title:str(d.title),link:link(str(d.link,2048)),date:today()};
+      else {check(c.studyMaterials?.[key(id)]);delete c.studyMaterials[id]}
+      logAudit(action,'class',cid,id||nonce);break;
+    }
+    case 'slot':case 'deleteSlot':{
+      check(c);
+      const slots=r.timetables??={};
+      if(action==='deleteSlot'){check(slots[key(id)]?.classId===cid);delete slots[id]}
+      else{
+        const {day,startTime,endTime}=d,teacherName=str(d.teacherName),room=str(d.room);
+        check(['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].includes(day)&&[startTime,endTime].every(t=>/^([01]\d|2[0-3]):[0-5]\d$/.test(t))&&startTime<endTime,'Check day and time range');
+        const norm=v=>String(v).toLowerCase().replace(/\s+/g,' ').trim();
+        for(const t of Object.values(slots))if(t.day===day&&startTime<t.endTime&&endTime>t.startTime)
+          check(t.classId!==cid&&norm(t.room)!==norm(room)&&norm(t.teacherName)!==norm(teacherName),'Class, teacher or room already booked at this time');
+        slots[nonce]={classId:cid,teacherName,room,day,startTime,endTime};
+      }
+      const rows=Object.values(slots).filter(t=>t.classId===cid);
+      Object.assign(c,{scheduleDays:[...new Set(rows.map(t=>t.day))],startTime:rows.map(t=>t.startTime).sort()[0]||'',endTime:rows.map(t=>t.endTime).sort().at(-1)||''});
+      logAudit(action,'timetable',id||nonce,cid);break;
+    }
+    case 'attendance':{
+      check(c&&date(d.date)<=today(),'Select today or an earlier date');
+      const row=(((r.attendance??={})[cid]??={})[d.date]??={});
+      check(Object.keys(d.marks).length);
+      for(const [i,status] of Object.entries(d.marks)){
+        check(active(student(r,i))&&['present','absent','late'].includes(status),'Check class membership');
+        row[i]={status,timestamp,markedBy:uid};
+      }
+      logAudit('mark','attendance',cid,d.date+' • '+Object.keys(d.marks).length);break;
+    }
+    case 'tuition':case 'pay':{
+      const x=ensureStudent(id),paid=amount(s.paidFee),total=amount(s.totalFee);
+      if(action==='tuition'){
+        check(amount(d.totalFee)>=paid,'Total cannot be less than collected fees');
+        x.totalFee=amount(d.totalFee);
+        logAudit('edit','student',id,'Tuition '+total+' → '+x.totalFee);break;
+      }
+      const i=key(d.requestId),amountPaid=amount(d.amountPaid),paymentMode=d.paymentMode;
+      check(['Cash','Bank transfer','Card'].includes(paymentMode));
+      const fees=r.fees??={};
+      if(fees[i]){check(fees[i].studentId===id&&fees[i].amountPaid===amountPaid&&fees[i].paymentMode===paymentMode);return {id:i,record:fees[i]}}
+      const next=Number((paid+amountPaid).toFixed(2));
+      check(amountPaid>0&&next<=total&&paid===amount(d.expectedPaid),'Check amount and refresh the balance before collecting');
+      x.paidFee=next;
+      const record={studentId:id,studentName:s.name,classId:s.classId,amountPaid,paymentMode,date:today(),balanceAfter:Number((total-next).toFixed(2)),totalFee:total,previousPaid:paid};
+      record.verificationHash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(i+JSON.stringify(record)))),b=>b.toString(16).padStart(2,'0')).join('');
+      fees[i]=record;
+      logAudit('create','fee',i,id+' • '+amountPaid);
+      logAudit('edit','student',id,'Paid '+next);
+      return {id:i,record};
+    }
+    case 'exam':case 'deleteExam':{
+      check(c);
+      const exams=(r.assessments??={})[cid]??={};
+      if(id)check(exams[id]);
+      if(action==='deleteExam'){check(id);delete exams[id]}
+      else{
+        const maxMarks=amount(d.maxMarks),scores={...exams[id]?.scores};
+        check(maxMarks>0);
+        for(const [i,v] of Object.entries(d.scores)){
+          check(active(student(r,i))&&amount(v)<=maxMarks,'Review marks or class membership');
+          scores[i]=amount(v);
+        }
+        check(Object.values(scores).every(v=>v<=maxMarks),'Existing mark exceeds maximum');
+        exams[id||nonce]={examTitle:str(d.examTitle),maxMarks,date:date(d.date),scores};
+      }
+      logAudit(action==='deleteExam'?'delete':id?'edit':'create','grade',id||nonce,cid+' • '+(d.examTitle||'Exam'));break;
+    }
+    case 'issue':{
+      check(c&&active(s));
+      const exams=Object.values(r.assessments?.[cid]||{});
+      check(exams.length&&exams.every(e=>e.scores?.[id]!=null),'Complete all exams first');
+      const g=grade(exams.reduce((sum,e)=>sum+100*e.scores[id]/e.maxMarks,0)/exams.length);
+      check(g!=='F','Minimum average is 40%');
+      const certs=r.certificates??={};
+      check(!Object.values(certs).some(x=>x.isValid&&x.studentId===id&&x.classId===cid),'Valid certificate already issued');
+      const record={studentId:id,studentName:s.name,classId:cid,className:c.name||c.className,issueDate:today(),grade:g,verificationCode:nonce,isValid:true};
+      certs[nonce]=record;
+      logAudit('create','certificate',nonce,id);return {id:nonce,record};
+    }
+    case 'revoke':
+      check(r.certificates?.[key(id)]?.isValid);
+      r.certificates[id].isValid=false;
+      logAudit('revoke','certificate',id,'Invalidated');break;
+    default:check(false);
+  }
+  return {ok:true};
+}
+const read=async path=>(await db.ref(path).once('value')).val();
+async function snapshot(){
+  const pairs=await Promise.all(names.map(async k=>[k,(await read(k))||{}]));
+  return Object.fromEntries(pairs);
+}
+window.academy=async(action,d={})=>{
+  const user=firebase.auth().currentUser;
+  check(user,'Please sign in again');
+  if(action==='view')return view(await snapshot());
+  const version=Number(await read('sparkRevision')||0);
+  const original=await snapshot(),r=structuredClone(original);
+  const result=await mutate(r,action,d,user);
+  const changes={sparkRevision:version+1};
+  for(const k of names){
+    for(const i of new Set([...Object.keys(original[k]),...Object.keys(r[k])])){
+      if(JSON.stringify(original[k][i])===JSON.stringify(r[k][i]))continue;
+      changes[k+'/'+i]=r[k][i]??null;
+      if(k==='certificates')changes['public_certificates/'+i]=verify(r[k][i]);
+    }
+  }
+  if(Object.keys(changes).length>1){
+    try{await db.ref().update(changes)}
+    catch(e){throw Error('Save failed. Refresh and check the latest records and Firebase rules before retrying.')}
+  }
+  return result;
+};
+})();
