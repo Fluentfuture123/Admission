@@ -116,10 +116,70 @@ function directory(){
   row(field('Search name, student ID or phone','studentSearch',studentSearch,'search','autocomplete="off" placeholder="Name, ID or phone"'),select('Filter by class','studentClass',[['','All classes'],...(students().some(([,v])=>!v.classId)?[['-','Unassigned']]:[]),...classes()],studentClass,false),studentClass&&studentClass!=='-'?primary('Print class IDs','ids'):btn('Print class IDs','chooseClass'))+
   '<div id="rosterList">'+rosterList()+'</div>';
 }
+const monthNames='January February March April May June July August September October November December'.split(' ');
+let periodChoice='',profileMonth='';
+function studentMarks(id){
+ const rows=[];
+ for(const [cls,dates] of entries(data.attendance)){
+  for(const [date,marks] of entries(dates)){
+   const mark=marks?.[id];
+   if(mark?.status&&/^\d{4}-(0[1-9]|1[0-2])-[0-3]\d$/.test(date))rows.push({date,cls,status:mark.status});
+  }
+ }
+ return rows.sort((a,b)=>b.date.localeCompare(a.date)||className(a.cls).localeCompare(className(b.cls)));
+}
+function attendanceArchive(id,history){
+ const now=today().slice(0,7);
+ profileMonth=now;
+ const years=[...new Set([now.slice(0,4),...history.map(x=>x.date.slice(0,4))])].sort().reverse();
+ const selected=periodChoice||now,year=selected.slice(0,4);
+ const yearly=history.filter(x=>x.date.startsWith(year+'-'));
+ const months=Array.from({length:12},()=>[]);
+ for(const item of yearly)months[Number(item.date.slice(5,7))-1].push(item);
+ const annual=selected===year;
+ const index=Number(selected.slice(5))-1;
+ const shown=annual?yearly:months[index];
+ const period=annual?'Full year '+year:monthNames[index]+' '+year;
+ const tab=(key,title,note='',disabled=false)=>`<button type="button" data-act="historyPeriod" data-id="${key}" aria-pressed="${key===selected}" ${disabled?'disabled':''}>${title}${note?'<small>'+note+'</small>':''}</button>`;
+ const yearButtons=years.map(y=>`<button type="button" data-act="historyPeriod" data-id="${y}" aria-pressed="${year===y}">${y}</button>`).join('');
+ const monthButtons=months.map((items,i)=>{
+   const key=year+'-'+String(i+1).padStart(2,'0');
+   const note=items.length?items.length+(items.length===1?' record':' records'):key===now?'Current':'—';
+   return tab(key,monthNames[i],note,!items.length&&key!==now);
+ }).join('');
+ const score=rate(shown);
+ const summary=['present','absent','late'].map(k=>'<span class="count-'+k+'">'+k[0].toUpperCase()+k.slice(1)+' <b>'+shown.filter(x=>x.status===k).length+'</b></span>').join('');
+ const student=data.students[id];
+ const result=shown.length?table(['Date','Class','Status'],shown.map(x=>{
+   const title=String(className(x.cls)).trim().replace(/^(?:class\s*)?0*([1-9]|1[0-3])$/i,'Grade $1');
+   return [esc(x.date),esc(title),badge(x.status)];
+ }),'Attendance • '+period+' • '+(student.admissionNumber||id)+' • '+student.name):
+ '<p class="tip">No attendance recorded for '+period+'.</p>';
+ return `<div class="historyHead"><h3>Attendance history</h3><button type="button" data-act="historyPeriod" data-id="now">This month</button></div>
+ <div class="historyYears" role="group" aria-label="Attendance years">${yearButtons}</div>
+ <div class="historyMonths" role="group" aria-label="Months in ${year}">${monthButtons}</div>
+ <div class="historyHead"><button type="button" data-act="historyPeriod" data-id="all" aria-pressed="${annual}">Full year · ${year}</button><small>${yearly.length} ${yearly.length===1?'record':'records'} in ${year}</small></div>
+ <div class="historyStats" role="status"><strong>${period}${score===null?'':' · '+score+'%'}</strong>${summary}</div>${result}`;
+}
+function paintArchive(focus){
+ const box=document.getElementById('attendanceArchive');
+ if(!box||!current||!data.students?.[current])return;
+ box.innerHTML=attendanceArchive(current,studentMarks(current));
+ if(focus)box.querySelector('[data-id="'+focus+'"]')?.focus({preventScroll:true});
+}
+function checkPeriod(){
+ if(current&&profileMonth!==today().slice(0,7))paintArchive();
+}
+if(typeof window.setInterval==='function'){
+ window.setInterval(checkPeriod,60000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkPeriod()});
+}
+
+
 function hub(id,s){
  const own=records=>Object.fromEntries(entries(records).filter(([,item])=>item.studentId===id));
- const history=entries(data.attendance).flatMap(([cls,dates])=>entries(dates).filter(([,marks])=>marks[id]).map(([date,marks])=>[date,marks,cls])).sort((a,b)=>b[0].localeCompare(a[0]));
- const pct=rate(history.map(([,marks])=>marks[id]));
+ const history=studentMarks(id);
+ const pct=rate(history);
  const receipts=own(data.fees),certs=own(data.certificates);
  const assigned=s.classId&&data.classes?.[s.classId]&&s.status==='active';
  const legacy=getSubmissions().some(x=>x.cloudKey===id);
@@ -127,10 +187,10 @@ function hub(id,s){
  `<div class="student-head">${who(id,s)}<p>${esc(s.parentPhone||s.phone||'Phone missing')} · Blood group ${esc(s.bloodGroup||'—')}</p></div>`+
  row(primary('Edit profile & documents','profile',id),btn(s.photoData||s.photoUrl?'Change ID photo':'Add ID photo','photo',id,'btn-export'),legacy?btn('Edit admission','editAdmission',id):'',btn('QR code','qr',id),btn('ID card','id',id))+
  (!assigned&&s.status==='active'?'<p class="tip">Set the admission grade or choose a class in Edit profile & documents before scanning attendance.</p>':'')+
- cards([['Attendance',pct==null?'No marks':pct+'%'],['Paid',cash(s.paidFee)],['Due',cash(due(s))]])+
+ cards([['Overall attendance',pct==null?'No marks':pct+'%'],['Paid',cash(s.paidFee)],['Due',cash(due(s))]])+
  panel('Payments',row(badge(status(s)),btn('Set fee','tuition',id),due(s)>0?primary('Collect fee','pay',id)+notify(s):'')+(entries(receipts).length?receiptRows(receipts):'<p>No receipts yet.</p>'))+
  panel('Learning',row(btn('Progress','progress',id),assigned?btn('Class timetable','schedule',id):'',assigned?btn('Take attendance','toClass',s.classId):'')+
- (history.length?table(['Date','Class','Status'],history.map(([date,m,cls])=>[esc(date),esc(className(cls)),badge(m[id].status)]),'Attendance'):'<p>No attendance recorded for this class.</p>'))+
+ '<section id="attendanceArchive" aria-label="Attendance history">'+attendanceArchive(id,history)+'</section>')+
  (entries(certs).length?panel('Certificates',certificateRows(certs,true)):'');
 }
 function profile(id,s){
@@ -319,7 +379,16 @@ async function action(a,id){
   const s=data.students?.[id],c=data.classes?.[cid];
   switch(a){
     case 'tab':lookup='';current='';tab=id;render();if(window.scrollY>120)$('#tabs').scrollIntoView({block:'start'});break;
-    case 'manage':case 'back':lookup='';current=id;tab='Students';render();root.scrollIntoView({block:'start'});break;
+    case 'historyPeriod':{
+      if(!current)break;
+      if(id==='now')periodChoice='';
+      else if(id==='all')periodChoice=(periodChoice||today()).slice(0,4);
+      else if(/^\d{4}(-\d{2})?$/.test(id))periodChoice=id;
+      else break;
+      paintArchive(id);
+      break;
+    }
+    case 'manage':case 'back':periodChoice='';lookup='';current=id;tab='Students';render();root.scrollIntoView({block:'start'});break;
     case 'editAdmission':openEdit(getSubmissions().findIndex(x=>x.cloudKey===id));break;
     case 'resetLookup':lookup='';root.querySelector('[name=lookup]').value='';applyLookup();root.querySelector('[name=lookup]').focus();break;
     case 'jumpClass':cid=id;render();break;
