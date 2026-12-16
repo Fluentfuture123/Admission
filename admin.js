@@ -1,3 +1,18 @@
+function authProblem(message){
+ const guard=document.getElementById('authChecking');
+ if(!guard||guard.classList.contains('hidden'))return;
+ guard.querySelector('.auth-spinner').style.display='none';
+ guard.querySelector('.auth-text').textContent='Unable to open the admin panel';
+ guard.querySelector('#authNotice').textContent=message;
+ guard.querySelector('.auth-help').hidden=false;
+}
+const missingSdk=['initializeApp','auth','database'].filter(k=>typeof window.firebase?.[k]!=='function');
+if(missingSdk.length){
+ const files=missingSdk.map(k=>'ff-firebase-'+(k==='initializeApp'?'app':k)+'-compat.js');
+ authProblem('Check these files beside admin.html and retry: '+files.join(', '));
+ throw Error('Firebase library unavailable');
+}
+const authTimeout=setTimeout(()=>authProblem('The sign-in check is taking longer than expected. Check the connection and retry.'),20000);
 /* ============================================ */
 /* admin.js - Fluent Future Admin Panel         */
 /* Secure Auth + Realtime Database + Sheets     */
@@ -889,9 +904,9 @@ function initAuthGuard(){
    window.startInstitute(role);
    authOverlayHide();
   },denied);
- });
+ },()=>{clearTimeout(authTimeout);authProblem('Sign-in could not be checked. Please sign in again.')});
 }
-function authOverlayHide(){document.getElementById('authChecking').classList.add('hidden')}
+function authOverlayHide(){clearTimeout(authTimeout);document.getElementById('authChecking').classList.add('hidden')}
 
 function handleLogout() {
   if (!confirm("Are you sure you want to logout?")) return;
@@ -920,6 +935,11 @@ function handleLogout() {
 /* ============================================================ */
 document.addEventListener("DOMContentLoaded", () => {
   // AUTH GUARD FIRST - Protect admin panel
+  if(typeof window.startInstitute!=='function'||typeof window.academy!=='function'){
+    clearTimeout(authTimeout);
+    authProblem('The panel files did not finish loading. Check the uploaded JavaScript files and retry.');
+    return;
+  }
   initAuthGuard();
 
   const btnExport = document.getElementById("btnExportExcel");

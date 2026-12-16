@@ -8,14 +8,6 @@
   <meta name="theme-color" content="#f0f9ff" />
   <title>Fluent Future Admin Panel</title>
   <link href="inter.css" rel="stylesheet">
-  <script src="ff-vendor/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H"></script>
-
-  <script src="ff-vendor/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk"></script>
-  <!-- Backend SDK -->
-  <script src="ff-vendor/firebase-app-compat.js" integrity="sha384-ViccRjS0k/lvYsrtaKXk+ES61/4PAZlFI/mPHmLC1YWzK0AIbXbI5ZXDzcm3F8gH"></script>
-<script src="ff-vendor/firebase-auth-compat.js" integrity="sha384-+/4lqMnmLqwbdHXshvGDmBTeWlNoPRdjXi4ZsiBj10EhQXaTBe3RF5JZktdSjug6"></script>
-<script src="ff-vendor/firebase-database-compat.js" integrity="sha384-f6/UpzjTjIXASlp20cArQsaRh1EvHVJd5kegy/gYR9W2D0a32TnEqUEiW4Zm/5O0"></script>
-
   <link rel="stylesheet" href="admin.css">
 
   <link rel="stylesheet" href="smooth.css">
@@ -35,6 +27,8 @@
     .auth-checking.hidden {
       display: none;
     }
+    .auth-help {max-width:min(440px,90vw);text-align:center;color:#334155;line-height:1.6;font:500 15px/1.6 Inter,Arial,sans-serif}
+    .auth-help a {display:inline-block;background:#1565c0;color:white;padding:9px 18px;margin:10px 4px;border-radius:12px;text-decoration:none}
     .auth-spinner {
       width: 56px;
       height: 56px;
@@ -57,7 +51,11 @@
   <!-- Auth Checking Overlay -->
   <div class="auth-checking" id="authChecking">
     <div class="auth-spinner"></div>
-    <div class="auth-text">Checking authentication...</div>
+    <div class="auth-text" role="status">Checking authentication...</div>
+    <div class="auth-help" hidden><span id="authNotice" role="alert"></span><br>
+      <a target="_self" href="admin.html?v=18">Retry</a>
+      <a target="_self" href="Naz235.html">Sign in</a>
+    </div>
   </div>
 
   <!-- Background decoration -->
@@ -216,7 +214,15 @@
   </div>
 </div>
 
+  <script src="ff-html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H"></script>
+
+  <script src="ff-jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk"></script>
+  <!-- Backend SDK -->
+  <script src="ff-firebase-app-compat.js" integrity="sha384-ViccRjS0k/lvYsrtaKXk+ES61/4PAZlFI/mPHmLC1YWzK0AIbXbI5ZXDzcm3F8gH"></script>
+<script src="ff-firebase-auth-compat.js" integrity="sha384-+/4lqMnmLqwbdHXshvGDmBTeWlNoPRdjXi4ZsiBj10EhQXaTBe3RF5JZktdSjug6"></script>
+<script src="ff-firebase-database-compat.js" integrity="sha384-f6/UpzjTjIXASlp20cArQsaRh1EvHVJd5kegy/gYR9W2D0a32TnEqUEiW4Zm/5O0"></script>
+
   <script src="icons.js"></script>
-  <script src="admin.js?v=17"></script>
+  <script src="admin.js?v=18"></script>
 <script src="api.js?v=17"></script><script type="module" src="institute.js?v=17"></script><script src="pickers.js?v=spark6" defer></script></body>
 </html>
