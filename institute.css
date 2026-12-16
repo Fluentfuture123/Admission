@@ -222,3 +222,39 @@ button.ffChoice[aria-expanded=true]::after{transform:translateY(2px) rotate(225d
   .ffPicker .pickItem{min-height:47px;font-size:15px}
   .ffPicker .clock button{min-height:46px}
 }
+/* Student lookup and weekly schedules */
+.ff .findBar,.ff .matches .hit{display:flex;align-items:flex-end;gap:10px;min-width:0;margin:12px 0}
+.ff .findBar label{flex:1;min-width:0}
+.ff .findBar button{min-height:47px}
+.ff .matches{border:1px solid #cde4f6;background:#f7fbff;border-radius:14px;padding:12px;margin-bottom:16px;max-height:320px;overflow:auto}
+.ff .matches .hit{align-items:center;justify-content:space-between;flex-wrap:wrap;border-top:1px solid #dce9f2;padding-top:8px}
+.ff .matches .row{margin:0}
+.ff .weekSelect{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:14px 0}
+.ff .dayChoice{position:relative;cursor:pointer}
+.ff .dayChoice input{position:absolute;opacity:0;width:100%;height:100%;cursor:pointer}
+.ff .dayChoice span{display:grid;place-items:center;border-radius:12px;border:1px solid #c8dfef;min-height:48px;background:#f6faff;color:#155ca9}
+.ff .dayChoice input:checked+span{background:linear-gradient(135deg,#1565c0,#1976d2);color:#fff;border-color:#1565c0}
+.ff .dayChoice input:checked+span::before{content:'✓';line-height:1}
+.ff .dayChoice input:focus-visible+span{outline:3px solid #63bc89;outline-offset:1px}
+.ff .vary{display:flex;align-items:center;gap:10px;line-height:1.5;padding:12px;border-radius:12px;background:#f0fdf4;cursor:pointer}
+.ff .vary input{width:19px;height:19px;accent-color:#2e7d32;flex:none}
+.ff #separateTimes section{border-top:1px solid #d8e5ef;margin-top:16px}
+.ff #separateTimes h3{color:var(--blue)}
+.ff #separateTimes .row>label,.ff #commonTimes .row>label{flex:1 1 42%}
+.ff #scoreCount{display:block;margin:8px 0}
+.ff .avatar img{width:100%;height:100%;border-radius:inherit;object-fit:cover}
+.ff .photoEditor{display:grid;grid-template-columns:165px minmax(0,1fr);gap:18px;align-items:start}
+.ff .photoEditor .portrait{display:grid;place-items:center;width:100%;aspect-ratio:23/29;border-radius:16px;overflow:hidden;background:#e8f4ff;color:#1565c0;font-size:36px}
+.ff .portrait img,.ff .portrait canvas{width:100%;height:100%;object-fit:cover}
+.ff .adjust input{width:100%;display:block;accent-color:#1976d2;height:32px;margin-bottom:8px}
+.ff .photoEditor p{font-size:13px}
+.ff .photoEditor input[type=file]{padding:8px;font-size:13px;overflow:hidden}
+.ff .photoEditor input::file-selector-button{padding:10px;border:none;border-radius:9px;color:white;background:#1565c0;cursor:pointer;margin-right:8px}
+@media(max-width:600px){
+  .ff .weekSelect{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .ff .photoEditor{grid-template-columns:minmax(0,1fr);gap:10px}
+  .ff .photoEditor .portrait{width:132px;margin:auto}
+  .ff .findBar input.edit-input{font-size:16px;padding-left:9px;padding-right:4px}
+  .ff .findBar button{padding-inline:10px}
+  .ff .matches .row{width:100%}
+}

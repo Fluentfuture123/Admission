@@ -1,6 +1,42 @@
-import {$,root,esc,entries,values,cash,button as btn,badge,field,select,row,panel,cards,link,table,dialog,modal,error,load,receiptRows,certificateRows,today} from './ui.js?v=spark4';
-import {numberFor,ordered} from './paper.js?v=spark4';
-import {ids,receipt,certificate,timetableFile,studentQR} from './print.js?v=spark4';
+import {$,root,esc,entries,values,cash,button as btn,badge,field,select,row,panel,cards,link,table,dialog,modal,error,load,receiptRows,certificateRows,today} from './ui.js?v=spark5';
+import {numberFor,ordered} from './paper.js?v=spark5';
+import {ids,receipt,certificate,timetableFile,studentQR} from './print.js?v=spark5';
+
+import {sessionForm,photoEditor} from './options.js?v=spark5';
+
+let lookup='';
+const compact=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/[\s\-_.]+/g,'');
+const matches=(id,s,q=lookup)=>!compact(q)||[id,s?.admissionNumber,s?.name].some(v=>compact(v).includes(compact(q)));
+const visible=()=>members().filter(([i,s])=>matches(i,s));
+const matchRecord=x=>matches(x.studentId,data.students?.[x.studentId])||matches(x.studentId,{name:x.studentName});
+const usesLookup=()=>!!current||!['Students','Admissions','Audit logs'].includes(tab);
+const scoped=()=>!current&&['Classes','Attendance','Timetable','Gradebook','Certificates'].includes(tab);
+function findBar(){
+  return '<div class="findBar">'+field('Find a student','lookup',lookup,'search','placeholder="Admission no. or student name" autocomplete="off"')+
+    btn('Clear','resetLookup')+'</div><div id="suggestions" aria-live="polite">'+suggestions()+'</div>';
+}
+function suggestions(){
+  if(!compact(lookup))return '';
+  const all=students().filter(([i,s])=>matches(i,s));
+  if(!all.length)return '<p class="tip">No matching student. Check the name or admission number.</p>';
+  const targets=all.filter(([,s])=>!scoped()||tab==='Timetable'||!inClass(s,cid));
+  if(!targets.length)return '';
+  const hits=targets.slice(0,8).map(([id,s])=>{
+    const groups=[...new Set([s.classId,s.gradeClass].filter(i=>i&&data.classes?.[i]))];
+    const commands=scoped()&&groups.length?groups.map(i=>btn(className(i),'jumpClass',i)).join(''):btn('Manage','manage',id);
+    return '<div class="hit">'+who(id,s)+row(commands)+'</div>';
+  });
+  return '<div class="matches"><small>'+targets.length+(scoped()&&tab!=='Timetable'?' in other classes or unassigned':' matches')+(targets.length>8?' • Showing 8. Refine your search.':'')+'</small>'+hits.join('')+'</div>';
+}
+function bodyMarkup(){
+  const requiresClass=['Timetable','Attendance','Gradebook','Certificates'].includes(tab);
+  return requiresClass&&!cid?row('Create a class first.',primary('Open classes','tab','Classes')):pages[tab]();
+}
+function applyLookup(){
+  $('#suggestions').innerHTML=suggestions();
+  if(!current&&tab!=='Overview'&&tab!=='Timetable')$('#picked').innerHTML=bodyMarkup();
+}
+
 
 let current='',studentSearch='',studentClass='',role,admin,tab,cid='',day=today(),filter='All',query='',data={},serial=0,charts=[],scanner,dirty=false;
 const tabs={
@@ -21,7 +57,7 @@ const grade=p=>p>=75?'A':p>=65?'B':p>=55?'C':p>=40?'S':'F';
 const rate=records=>records.length?Math.round(100*records.filter(x=>['present','late'].includes(x.status)).length/records.length):null;
 const primary=(t,a,i)=>btn(t,a,i,'btn-refresh');
 const danger=(t,a,i)=>admin?btn(t,a,i,'btn-danger'):'';
-const name=(i,s)=>`<b>${esc(s.name)}</b><br><small>${esc(i)}</small>`;
+const name=(i,s)=>`<b>${esc(s.name)}</b><br><small>${esc(s.admissionNumber||i)}</small>`;
 const selector=()=>select('Class','classId',classes(),cid);
 const heading=(...actions)=>row(selector(),...actions);
 const school='Fluent Future Academy';
@@ -29,7 +65,7 @@ function notify(s,absent=false){
   const number=String(s.parentPhone||s.phone||'').replace(/\D/g,'').replace(/^00/,'').replace(/^0/,'94');
   if(!/^\d{8,15}$/.test(number))return 'Check phone';
   const text=absent?
-    `Dear Parent, ${s.name} was marked absent from ${className(s.classId)} on ${day}. Please let us know the reason.\nஅன்புள்ள பெற்றோரே, ${s.name} ${day} அன்று வகுப்பிற்கு வரவில்லை. காரணத்தைத் தெரிவிக்கவும்.`:
+    `Dear Parent, ${s.name} was marked absent from ${className(cid)} on ${day}. Please let us know the reason.\nஅன்புள்ள பெற்றோரே, ${s.name} ${day} அன்று வகுப்பிற்கு வரவில்லை. காரணத்தைத் தெரிவிக்கவும்.`:
     `Dear Parent, the outstanding tuition balance for ${s.name} is ${cash(due(s))}. Please arrange payment or contact us for assistance.\nஅன்புள்ள பெற்றோரே, ${s.name} செலுத்த வேண்டிய மீதிக் கட்டணம் ${cash(due(s))}. தயவுசெய்து கட்டணத்தைச் செலுத்தவும்.`;
   return link('https://wa.me/'+number+'?text='+encodeURIComponent(text+'\n'+school),absent?'Notify Parent':'Remind');
 }
@@ -57,10 +93,10 @@ function summary(){
   return cards([['Active',active],['Dropped',graphs[0][3][1]],['Classes',classes().length]])+(role==='teacher'?'':kpis())+'<div class="graphs">'+graphs.map(([label],i)=>panel(label,`<div class="graph"><canvas id="graph${i}"></canvas></div>`)).join('')+'</div>';
 }
 const slotsFor=cls=>ordered(entries(data.timetables).filter(([,v])=>v.classId===cls).map(([id,x])=>({...x,id})));
-const who=(id,s)=>`<div class="studentLabel"><span class="avatar">${esc(s.name?.trim()?.charAt(0)?.toUpperCase()||'•')}</span><div>${name(id,s)}</div></div>`;
+const who=(id,s)=>`<div class="studentLabel"><span class="avatar">${s.photoData?.startsWith('data:image/jpeg;base64,')?'<img alt="" src="'+esc(s.photoData)+'">':esc(s.name?.trim()?.charAt(0)?.toUpperCase()||'•')}</span><div>${name(id,s)}</div></div>`;
 function rosterList(){
   const q=studentSearch.toLowerCase().trim();
-  const list=students().filter(([i,s])=>(!studentClass||(studentClass==='-'?!s.classId:inClass(s,studentClass)))&&[i,s.name,s.phone,s.parentPhone].some(v=>String(v||'').toLowerCase().includes(q))).sort((a,b)=>String(a[1].name).localeCompare(String(b[1].name)));
+  const list=students().filter(([i,s])=>(!studentClass||(studentClass==='-'?!s.classId:inClass(s,studentClass)))&&(matches(i,s,q)||[s.phone,s.parentPhone].some(v=>String(v||'').toLowerCase().includes(q)))).sort((a,b)=>String(a[1].name).localeCompare(String(b[1].name)));
   return table(['Student','Class','Status','Actions'],list.map(([i,s])=>[who(i,s),esc(classLabels(s)),badge(s.status),row(primary('Manage','manage',i),btn('QR code','qr',i),btn('ID card','id',i))]),'Students');
 }
 function directory(){
@@ -79,7 +115,7 @@ function hub(id,s){
  const legacy=getSubmissions().some(x=>x.cloudKey===id);
  return row(btn('← All students','back'),badge(s.status),badge(classLabels(s)))+
  `<div class="student-head">${who(id,s)}<p>${esc(s.parentPhone||s.phone||'Phone missing')} · Blood group ${esc(s.bloodGroup||'—')}</p></div>`+
- row(primary('Edit profile & documents','profile',id),legacy?btn('Edit admission','editAdmission',id):'',btn('QR code','qr',id),btn('ID card','id',id))+
+ row(primary('Edit profile & documents','profile',id),btn(s.photoData||s.photoUrl?'Change ID photo':'Add ID photo','photo',id,'btn-export'),legacy?btn('Edit admission','editAdmission',id):'',btn('QR code','qr',id),btn('ID card','id',id))+
  (!assigned?'<p class="tip">Set the admission grade or choose a class in Edit profile & documents before scanning attendance.</p>':'')+
  cards([['Attendance',pct==null?'No marks':pct+'%'],['Paid',cash(s.paidFee)],['Due',cash(due(s))]])+
  panel('Payments',row(badge(status(s)),btn('Set fee','tuition',id),due(s)>0?primary('Collect fee','pay',id)+notify(s):'')+(entries(receipts).length?receiptRows(receipts):'<p>No receipts yet.</p>'))+
@@ -91,26 +127,26 @@ function profile(id,s){
   const docs=[['identity','ID proof'],['birth','Birth certificate'],['marks','Previous marksheet']];
   modal(s.name+' • '+id,row(select('Class assignment','classId',[['',s.gradeClass?'Use admission grade • '+className(s.gradeClass):'Unassigned'],...classes()],s.manualClass??s.classId,false),select('Status','status',['active','dropped'],s.status))+
     row(field('Parent phone','parentPhone',s.parentPhone||s.phone,'tel'),field('Blood group','bloodGroup',s.bloodGroup,'text','maxlength="12"'))+
-    field('Photo URL','photoUrl',s.photoUrl,'url','')+'<h3>Document vault</h3><p>Use access-controlled HTTPS links. Clear a field to detach it.</p>'+
+    field('Photo URL (optional)','photoUrl',s.photoUrl,'url','')+'<small>Use Manage → Add ID photo to upload a picture. A new link replaces an uploaded photo.</small>'+'<h3>Document vault</h3><p>Use access-controlled HTTPS links. Clear a field to detach it.</p>'+
     docs.map(([k,t])=>row(field(t,k,s.documents?.[k],'url',''),link(s.documents?.[k],'Preview'),link(s.documents?.[k],'Download',true))).join(''),
     d=>save('profile',{...d,id}));
 }
 function classPage(){
   const c=data.classes?.[cid];
   return row(classes().length?selector():'',primary('New class','newClass'),c?btn('Edit class','editClass'):'')+(c?
-    panel('Students • '+className(cid),row(badge(members().length+' active'),btn('Attendance','toClass',cid),btn('Print class IDs','groupIds',cid))+
-      table(['Student','Status','Actions'],students().filter(([,s])=>inClass(s,cid)).map(([id,s])=>[who(id,s),badge(s.status),row(primary('Manage','manage',id),btn('ID card','id',id))]),'Class roster'))+
+    panel('Students • '+className(cid),row(badge(visible().length+' active'),btn('Attendance','toClass',cid),btn(compact(lookup)?'Print matching IDs':'Print class IDs','groupIds',cid))+
+      table(['Student','Status','Actions'],students().filter(([i,s])=>inClass(s,cid)&&matches(i,s)).map(([id,s])=>[who(id,s),badge(s.status),row(primary('Manage','manage',id),btn('ID card','id',id),btn('QR code','qr',id))]),'Class roster'))+
     panel('Teacher & materials',row(badge(c.teacherName||'Teacher unassigned'),badge('Room '+(c.roomNumber||'—')),esc(values(c.scheduleDays).join(' · ')),primary('Post material','material'))+
     table(['Date','Study material','Actions'],entries(c.studyMaterials).map(([i,m])=>[esc(m.date),link(m.link,m.title),danger('Remove','removeMaterial',i)]),'Materials')):'');
 }
 function timetable(){
   const slots=slotsFor(cid);
   return heading(primary('Add session','slot'),slots.length?btn('PDF, image & share','schedule','','btn-export'):'')+
-    (slots.length?table(['Day','Time','Class','Teacher','Room','Actions'],slots.map(x=>[badge(x.day),esc(x.startTime+' – '+x.endTime),esc(className(x.classId)),esc(x.teacherName),esc(x.room),danger('Delete','deleteSlot',x.id)]),'Timetable'):'<p class="tip">Add your first session to create the weekly timetable for this class.</p>');
+    (slots.length?table(['Day','Time','Class','Teacher','Room','Actions'],slots.map(x=>[badge(x.day),esc(x.startTime+' – '+x.endTime),esc(className(x.classId)),esc(x.teacherName),esc(x.room),row(btn('Edit','editSlot',x.id),danger('Delete','deleteSlot',x.id))]),'Timetable'):'<p class="tip">Add your first session to create the weekly timetable for this class.</p>');
 }
 function attendance(){
-  return '<p class="tip">Each student already has a QR code. Open Students → QR code to download it. Select the class and date here before scanning.</p>'+heading(field('Date','date',day,'date','max="'+today()+'"'),primary('Mark All Present','all'),btn('Scan QR','scan'),btn('Student QR codes','showQR'))+
-    table(['Student','Status','Mark attendance','Contact'],members().map(([i,x])=>{
+  return '<p class="tip">Each student already has a QR code. Open Students → QR code to download it. Select the class and date here before scanning.</p>'+heading(field('Date','date',day,'date','max="'+today()+'"'),primary(compact(lookup)?'Mark '+visible().length+' matching present':'Mark All Present','all'),btn('Scan QR','scan'),btn('Student QR codes','showQR'))+
+    table(['Student','Status','Mark attendance','Contact'],visible().map(([i,x])=>{
       const current=data.attendance?.[cid]?.[day]?.[i]?.status;
       return [name(i,x),badge(current||'Unmarked'),row(...['present','absent','late'].map(t=>btn(t[0].toUpperCase()+t.slice(1),t,i,t===current?'btn-refresh':'soft'))),current==='absent'?notify(x,true):''];
     }),'Attendance');
@@ -136,12 +172,12 @@ async function scan(){
 }
 function fees(){
   return kpis()+row(btn('Verify receipt','lookupReceipt'),select('Payment status','filter',['All','Paid','Partial','Pending','Unbilled'],filter))+
-    table(['Student','Status','Expected','Collected','Due','Actions'],students().filter(([,s])=>filter==='All'||status(s)===filter).map(([i,s])=>[name(i,s),badge(status(s)),cash(s.totalFee),cash(s.paidFee),cash(due(s)),row(btn('Set fee','tuition',i),due(s)>0?primary('Collect fee','pay',i)+notify(s):'')]),'Fees')+panel('Receipt register',receiptRows(data.fees));
+    table(['Student','Status','Expected','Collected','Due','Actions'],students().filter(([i,s])=>matches(i,s)&&(filter==='All'||status(s)===filter)).map(([i,s])=>[name(i,s),badge(status(s)),cash(s.totalFee),cash(s.paidFee),cash(due(s)),row(btn('Set fee','tuition',i),due(s)>0?primary('Collect fee','pay',i)+notify(s):'')]),'Fees')+panel('Receipt register',receiptRows(Object.fromEntries(entries(data.fees).filter(([,x])=>matchRecord(x)))));
 }
 function exam(id){
   const x=data.assessments?.[cid]?.[id],list=members();
   modal(x?'Edit gradebook':'Create exam',row(field('Exam title','examTitle',x?.examTitle),field('Maximum marks','maxMarks',x?.maxMarks??100,'number','required min="0.01" step="0.01"'),field('Exam date','date',x?.date||today(),'date'))+
-    table(['Student','Marks','Result'],list.map(([i,s],j)=>[name(i,s),field('','score'+j,x?.scores?.[i]??'','number','min="0" step="0.01" aria-label="Marks" '+(x?.scores?.[i]!=null?'required':'')),'']),'Scores'),
+    field('Find a student','scoreSearch',lookup,'search','placeholder="Admission no. or name" autocomplete="off"')+'<small id="scoreCount"></small>'+table(['Student','Marks','Result'],list.map(([i,s],j)=>[name(i,s),field('','score'+j,x?.scores?.[i]??'','number','min="0" step="0.01" aria-label="Marks" '+(x?.scores?.[i]!=null?'required':'')),'']),'Scores'),
     d=>save('exam',{id:id||undefined,classId:cid,examTitle:d.examTitle,maxMarks:d.maxMarks,date:d.date,scores:Object.fromEntries(list.map(([i],j)=>[i,d['score'+j]]).filter(([,v])=>v!==''))}));
   const calc=()=>dialog.querySelectorAll('tbody tr').forEach(tr=>{
     const input=tr.querySelector('input'),max=dialog.querySelector('[name=maxMarks]').value;
@@ -149,7 +185,22 @@ function exam(id){
     const p=100*input.value/max;
     tr.lastElementChild.textContent=input.value&&+max>0?p.toFixed(1)+'% · '+grade(p):'—';
   });
-  dialog.querySelector('form').oninput=calc;calc();
+  const restrict=()=>{
+    const q=dialog.querySelector('[name=scoreSearch]').value;
+    let count=0;
+    dialog.querySelectorAll('tbody tr').forEach((tr,j)=>{
+      tr.hidden=!matches(list[j][0],list[j][1],q);
+      if(!tr.hidden)count++;
+    });
+    dialog.querySelector('#scoreCount').textContent=count+' of '+list.length+' students shown. Your other marks are retained.';
+  };
+  dialog.querySelector('form').addEventListener('invalid',e=>{
+    if(e.target.closest('tr')?.hidden){
+      dialog.querySelector('[name=scoreSearch]').value='';
+      restrict();
+    }
+  },true);
+  dialog.querySelector('form').oninput=e=>e.target.name==='scoreSearch'?restrict():calc();calc();restrict();
 }
 function results(i){
   const points=exams().map(([,x])=>x.scores?.[i]==null?null:x.scores[i]*100/x.maxMarks);
@@ -159,10 +210,10 @@ function academics(){
   const cert=tab==='Certificates';
   return heading(cert?'':primary('New exam','exam'))+(cert?'<p>Complete all class exams with at least 40% average to issue a certificate. Use Verify below to check a certificate or Copy link to share the public result.</p>':
     table(['Exam','Date','Maximum','Actions'],exams().map(([i,x])=>[esc(x.examTitle),esc(x.date),esc(x.maxMarks),row(btn('Enter marks','exam',i),danger('Delete','deleteExam',i))]),'Exams'))+
-    table(['Student','Average','Grade','Actions'],members().map(([i,s])=>{
+    table(['Student','Average','Grade','Actions'],visible().map(([i,s])=>{
       const p=results(i),issued=values(data.certificates).some(x=>x.classId===cid&&x.studentId===i&&x.isValid);
       return [name(i,s),p==null?'Incomplete':p.toFixed(1)+'%',p==null?'—':badge(grade(p)),row(btn('Progress','progress',i),cert&&p>=40&&!issued?primary('Issue','issue',i):'')];
-    }),'Progress')+(cert?certificateRows(Object.fromEntries(entries(data.certificates).filter(([,x])=>x.classId===cid||!x.classId&&x.className===className(cid))),admin):'');
+    }),'Progress')+(cert?certificateRows(Object.fromEntries(entries(data.certificates).filter(([,x])=>matchRecord(x)&&(x.classId===cid||!x.classId&&x.className===className(cid)))),admin):'');
 }
 function progress(id,s){
   modal(s.name+' • Progress',table(['Class','Exam','Score','Achievement'],entries(data.assessments).flatMap(([cls,exams])=>entries(exams).filter(([,x])=>inClass(s,cls)||x.scores?.[id]!=null).map(([,x])=>{
@@ -171,17 +222,19 @@ function progress(id,s){
   })),'Progress'));
 }
 function logs(){
-  return field('Search events','query',query,'search','')+'<div id="events">'+events()+'</div>';
+  return field('Search by admission no., name or event','query',query,'search','')+'<div id="events">'+events()+'</div>';
 }
 function events(){
-  return table(['Time','Action','Type','ID','Details','By'],values(data.audit_logs).sort((a,b)=>b.timestamp-a.timestamp).map(x=>[new Date(x.timestamp).toLocaleString(),x.action,x.targetType,x.targetId,x.details,x.performedBy]).filter(xs=>xs.join(' ').toLowerCase().includes(query.toLowerCase())).map(xs=>xs.map(esc)),'Audit');
+  const people=students().filter(([i,s])=>matches(i,s,query)).map(([i])=>compact(i));
+  const rows=values(data.audit_logs).sort((a,b)=>b.timestamp-a.timestamp).map(x=>[new Date(x.timestamp).toLocaleString(),x.action,x.targetType,x.targetId,x.details,x.performedBy]);
+  return table(['Time','Action','Type','ID','Details','By'],rows.filter(xs=>!query||compact(xs.join(' ')).includes(compact(query))||people.some(i=>compact(xs[3])===i||compact(xs[4]).startsWith(i))).map(xs=>xs.map(esc)),'Audit');
 }
 const help={
- Students:'மாணவர் பெயர் அல்லது ID வைத்து தேடுங்கள். Manage மூலம் வகுப்பு, கட்டணம், வருகை, மதிப்பெண்களைப் பார்க்கலாம். QR code அல்லது ID card அழுத்தி PDF அல்லது PNG பெறலாம்.',
+ Students:'மாணவர் பெயர் அல்லது ID வைத்து தேடுங்கள். Manage மூலம் வகுப்பு, கட்டணம், வருகை, மதிப்பெண்களைப் பார்க்கலாம். Manage → Add ID photo மூலம் படம் சேர்க்கலாம். QR code அல்லது ID card அழுத்தி PDF அல்லது PNG பெறலாம்.',
  Overview:'மாணவர்கள், வருகை, மாத வசூல் ஆகியவற்றின் சுருக்கம் இங்கே தெரியும்.',
  Classes:'Admission-ல் Grade 5 தேர்வு செய்த மாணவர்கள் Class 5-ல் தானாகத் தெரிவார்கள். தனிப் பாட வகுப்புக்கு மட்டும் New class பயன்படுத்துங்கள்.',
- Attendance:'வகுப்பையும் தேதியையும் தேர்வு செய்யுங்கள். Scan QR அழுத்தி மாணவரின் QR code காட்டினால் Present எனப் பதிவாகும். Absent தேர்வு செய்தால் பெற்றோருக்குச் செய்தி அனுப்பலாம்.',
- Timetable:'வகுப்பைத் தேர்ந்தெடுத்து Add session மூலம் நாள், நேரம், ஆசிரியர், அறை ஆகியவற்றைச் சேருங்கள். PDF, image & share அழுத்தி அட்டவணையை அனுப்பலாம்.',
+ Attendance:'வகுப்பையும் தேதியையும் தேர்வு செய்யுங்கள். பெயர் அல்லது எண் தேடினால் Mark matching மூலம் தேடலில் வரும் மாணவர்களை மட்டும் பதிவு செய்யலாம். Scan QR அழுத்தி மாணவரின் QR code காட்டினால் Present எனப் பதிவாகும். Absent தேர்வு செய்தால் பெற்றோருக்குச் செய்தி அனுப்பலாம்.',
+ Timetable:'Add session → Whole week மூலம் ஏழு நாட்களையும் தேர்வு செய்யலாம். ஒவ்வொரு நாளுக்கும் நேரம், ஆசிரியர் அல்லது அறையை மாற்ற Set a different time என்பதைத் தேர்வு செய்யுங்கள். PDF, image & share அழுத்தி அட்டவணையை அனுப்பலாம்.',
  Fees:'Set fee மூலம் மொத்தக் கட்டணத்தைப் பதிவு செய்யுங்கள். பணம் பெற்ற பிறகு மட்டும் Collect fee அழுத்துங்கள். மீண்டும் ரசீது எடுக்க Receipt register பயன்படுத்துங்கள்.',
  Gradebook:'New exam மூலம் தேர்வைச் சேருங்கள். Enter marks அழுத்தி மதிப்பெண்களைப் பதிவு செய்யுங்கள்.',
  Certificates:'எல்லா தேர்வுகளிலும் மதிப்பெண்கள் பதிவாகி, சராசரி 40% அல்லது அதற்கு மேல் இருந்தால் Issue மூலம் சான்றிதழ் உருவாக்கலாம். Verify அழுத்தினால் அதன் உண்மைத்தன்மையைப் பார்க்கலாம். சான்றிதழில் உள்ள QR-ஐ மொபைல் கேமராவிலும் ஸ்கேன் செய்யலாம்.',
@@ -197,10 +250,10 @@ function render(){
   $('#legacy').hidden=tab!=='Admissions';root.hidden=tab==='Admissions';
   if(root.hidden){root.innerHTML='';return}
   if(tab!=='Students'&&(!cid||!data.classes?.[cid]))cid=classes()[0]?.[0]||'';
-  const needsClass=['Timetable','Attendance','Gradebook','Certificates'].includes(tab);
-  const tips={Classes:'Admission grades appear automatically. Select a class to see its students. Use New class for a separate course.',Fees:'Set the total fee first. Collect fee records a payment and prepares a receipt.',Gradebook:'Create an exam, enter the marks and save. Blank marks stay ungraded.',Timetable:'Pick a class to see its weekly sessions. Overlapping rooms or teachers are blocked.'};
+
+  const tips={Classes:'Admission grades appear automatically. Select a class to see its students. Use New class for a separate course.',Fees:'Totals cover all students. Search filters the student and receipt lists below.',Gradebook:'Create an exam, enter the marks and save. Blank marks stay ungraded.',Timetable:'Pick a class to see its weekly sessions. Overlapping rooms or teachers are blocked.'};
   const guide=help[tab]?'<details class="how"><summary>தமிழில் உதவி</summary><p lang="ta">'+help[tab]+'</p></details>':'';
-  root.innerHTML=panel(current&&tab==='Students'?'Student profile':tab,guide+(tips[tab]?'<p class="tip">'+tips[tab]+'</p>':'')+(needsClass&&!cid?row('Create a class first.',primary('Open classes','tab','Classes')):pages[tab]())+(tab==='Certificates'?'<a href="portal.html" target="_blank" rel="noopener">Check another certificate</a>':''));
+  root.innerHTML=panel(current&&tab==='Students'?'Student profile':tab,guide+(tips[tab]?'<p class="tip">'+tips[tab]+'</p>':'')+(usesLookup()?findBar():'')+'<div id="picked">'+bodyMarkup()+'</div>'+(tab==='Certificates'?'<a href="portal.html" target="_blank" rel="noopener">Check another certificate</a>':''));
 
 }
 async function refresh(){
@@ -209,7 +262,7 @@ async function refresh(){
   const next=await academy('view');
   if(n!==serial)return;
   if(dialog.open){dirty=true;return}
-  const retain=focused===document.activeElement&&['studentSearch','query'].includes(search);
+  const retain=focused===document.activeElement&&['studentSearch','query','lookup'].includes(search);
   const caret=retain?focused.selectionStart:0;
   data=next;render();
   if(retain){
@@ -234,16 +287,19 @@ root.onchange=e=>{
   else return;
   render();
 };
-root.oninput=e=>{if(e.target.name==='studentSearch'){studentSearch=e.target.value;$('#rosterList').innerHTML=rosterList()}if(e.target.name==='query'){query=e.target.value;$('#events').innerHTML=events()}};
+root.oninput=e=>{if(e.target.name==='lookup'){lookup=e.target.value;applyLookup();return}if(e.target.name==='studentSearch'){studentSearch=e.target.value;$('#rosterList').innerHTML=rosterList()}if(e.target.name==='query'){query=e.target.value;$('#events').innerHTML=events()}};
 async function action(a,id){
   const s=data.students?.[id],c=data.classes?.[cid];
   switch(a){
-    case 'tab':current='';tab=id;render();if(window.scrollY>120)$('#tabs').scrollIntoView({block:'start'});break;
-    case 'manage':case 'back':current=id;tab='Students';render();root.scrollIntoView({block:'start'});break;
+    case 'tab':lookup='';current='';tab=id;render();if(window.scrollY>120)$('#tabs').scrollIntoView({block:'start'});break;
+    case 'manage':case 'back':lookup='';current=id;tab='Students';render();root.scrollIntoView({block:'start'});break;
     case 'editAdmission':openEdit(getSubmissions().findIndex(x=>x.cloudKey===id));break;
-    case 'toClass':cid=id;tab='Attendance';current='';render();break;
-    case 'showQR':studentClass=cid;studentSearch='';tab='Students';current='';render();break;
-    case 'qr':studentQR(id,s);break;
+    case 'resetLookup':lookup='';root.querySelector('[name=lookup]').value='';applyLookup();root.querySelector('[name=lookup]').focus();break;
+    case 'jumpClass':cid=id;render();break;
+    case 'photo':photoEditor(id,s,save);break;
+    case 'toClass':lookup='';cid=id;tab='Attendance';current='';render();break;
+    case 'showQR':studentClass=cid;studentSearch=lookup;lookup='';tab='Students';current='';render();break;
+    case 'qr':await studentQR(id,s,className(s.classId));break;
     case 'id':await ids([[id,s]],className(s.classId));break;
     case 'chooseClass':
       if(!classes().length){tab='Classes';render();break}
@@ -258,17 +314,24 @@ async function action(a,id){
     case 'logout':handleLogout();break;
     case 'profile':profile(id,s);break;
     case 'progress':progress(id,s);break;
-    case 'groupIds':await ids(members(),className(cid));break;
+    case 'groupIds':await ids(visible(),className(cid));break;
     case 'ids':await ids(students().filter(([,x])=>inClass(x,studentClass)&&x.status==='active'),className(studentClass));break;
     case 'newClass':case 'editClass':{
       const x=a==='editClass'?c:null;
       modal(x?'Edit class':'New class',field('Class name','name',x?.name||x?.className)+row(field('Teacher','teacherName',x?.teacherName),field('Room','roomNumber',x?.roomNumber)),d=>save('class',{...d,classId:x?cid:''}));break;
     }
     case 'material':modal('Study material',field('Title','title')+field('HTTPS link','link','','url'),d=>save(a,{...d,classId:cid}));break;
-    case 'slot':modal('Schedule • '+className(cid),row(field('Teacher','teacherName',c.teacherName),field('Room','room',c.roomNumber))+row(select('Day','day',['Mon','Tue','Wed','Thu','Fri','Sat','Sun']),field('Starts','startTime','','time'),field('Ends','endTime','','time')),d=>save(a,{...d,classId:cid}));break;
+    case 'slot':sessionForm(cid,className(cid),c,save);break;
+    case 'editSlot':sessionForm(cid,className(cid),c,save,slotsFor(cid).find(t=>t.id===id));break;
     case 'removeMaterial':case 'deleteSlot':case 'deleteExam':case 'revoke':
       if(confirm(a==='revoke'?'Revoke this certificate?':'Remove this record?'))await save(a,{id,classId:cid});break;
-    case 'all':if(!members().length)throw Error('Assign students to this class first.');if(confirm('Mark all active students present, replacing existing marks for '+day+'?'))await mark(Object.fromEntries(members().map(([i])=>[i,'present'])));break;
+    case 'all':{
+      const list=visible();
+      if(!list.length)throw Error('No matching active students in this class.');
+      const message='Mark '+list.length+(compact(lookup)?' matching':' active')+' students in '+className(cid)+' present for '+day+'? Existing marks for those students will be replaced.';
+      if(confirm(message))await mark(Object.fromEntries(list.map(([i])=>[i,'present'])));
+      break;
+    }
     case 'present':case 'absent':case 'late':await mark({[id]:a});break;
     case 'scan':if(!members().length)throw Error('Assign active students to this class before scanning.');await scan();break;
     case 'tuition':modal(s.name,field('Total tuition (LKR)','totalFee',s.totalFee,'number','min="'+Number(s.paidFee)+'" step="0.01" required'),d=>save(a,{id,...d}));break;
@@ -313,7 +376,7 @@ dialog.addEventListener('click',e=>{
 for(const host of [root,$('#tabs')])host.onclick=async e=>{
   const b=e.target.closest('[data-act]');if(!b||b.disabled)return;
   const caption=b.textContent;
-  const busy=['ids','id','schedule','receipt','thermal','scan'].includes(b.dataset.act);
+  const busy=['ids','id','qr','schedule','receipt','thermal','scan'].includes(b.dataset.act);
   if(busy)b.textContent='Preparing…';
   b.disabled=true;
   try{await action(b.dataset.act,b.dataset.id)}catch(err){error(err)}finally{b.disabled=false;if(busy)b.textContent=caption}

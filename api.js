@@ -117,6 +117,14 @@ async function mutate(r,action,d,user,nonce=crypto.randomUUID()){
         Object.assign(r.submissions[i],{status:'Deleted',deletedAt:new Date(timestamp).toISOString()});
         logAudit('delete','student',i,'Soft deletion');
       }break;
+    case 'photo':{
+      const x=ensureStudent(id);
+      const v=d.photoData;
+      check(typeof v==='string'&&v.length<=48000&&(!v||/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(v)),'Choose a valid JPEG photo.');
+      if(v)x.photoData=v;else delete x.photoData;
+      x.photoUrl='';
+      logAudit('edit','student',id,v?'Saved ID photo':'Removed ID photo');break;
+    }
     case 'profile':{
       check(s&&(!cid||c));
       const x=ensureStudent(id);
@@ -125,6 +133,7 @@ async function mutate(r,action,d,user,nonce=crypto.randomUUID()){
       check(/^\d{8,15}$/.test(phone(parentPhone)),'Enter the registered phone with country code');
       const documents={};
       for(const k of ['identity','birth','marks'])documents[k]=link(d[k]);
+      if(d.photoUrl&&d.photoUrl!==x.photoUrl)delete x.photoData;
       Object.assign(x,{classId:cid,status:d.status,bloodGroup:str(d.bloodGroup,12,true),parentPhone,photoUrl:link(d.photoUrl),documents:{...x.documents,...documents}});
       logAudit('edit','student',id,d.status+' • '+(cid||'Unassigned'));break;
     }
@@ -149,16 +158,27 @@ async function mutate(r,action,d,user,nonce=crypto.randomUUID()){
       const slots=r.timetables??={};
       if(action==='deleteSlot'){check(slots[key(id)]?.classId===cid);delete slots[id]}
       else{
-        const {day,startTime,endTime}=d,teacherName=str(d.teacherName),room=str(d.room);
-        check(['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].includes(day)&&[startTime,endTime].every(t=>/^([01]\d|2[0-3]):[0-5]\d$/.test(t))&&startTime<endTime,'Check day and time range');
+        const batch=d.sessions??[d];
+        check(Array.isArray(batch)&&batch.length&&batch.length<=7,'Choose one to seven days.');
+        if(id){check(slots[id]?.classId===cid&&batch.length===1,'Session no longer available');delete slots[id]}
         const norm=v=>String(v).toLowerCase().replace(/\s+/g,' ').trim();
-        for(const t of Object.values(slots))if(t.day===day&&startTime<t.endTime&&endTime>t.startTime)
-          check(t.classId!==cid&&norm(t.room)!==norm(room)&&norm(t.teacherName)!==norm(teacherName),'Class, teacher or room already booked at this time');
-        slots[nonce]={classId:cid,teacherName,room,day,startTime,endTime};
+        const seen=new Set();
+        for(const [j,item] of batch.entries()){
+          const {day,startTime,endTime}=item,teacherName=str(item.teacherName),room=str(item.room);
+          check(['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].includes(day)&&!seen.has(day),'Select each day once.');
+          seen.add(day);
+          check([startTime,endTime].every(t=>typeof t==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t))&&startTime<endTime,day+' • End time must be later than start time.');
+          for(const t of Object.values(slots)){
+            if(t.day!==day||startTime>=t.endTime||endTime<=t.startTime)continue;
+            const conflict=t.classId===cid?'Class':norm(t.room)===norm(room)?'Room':norm(t.teacherName)===norm(teacherName)?'Teacher':'';
+            check(!conflict,day+' • '+conflict+' already booked '+t.startTime+' – '+t.endTime+'. No sessions saved.');
+          }
+          slots[id||(j?nonce+'-'+j:nonce)]={classId:cid,teacherName,room,day,startTime,endTime};
+        }
       }
       const rows=Object.values(slots).filter(t=>t.classId===cid);
       Object.assign(c,{scheduleDays:[...new Set(rows.map(t=>t.day))],startTime:rows.map(t=>t.startTime).sort()[0]||'',endTime:rows.map(t=>t.endTime).sort().at(-1)||''});
-      logAudit(action,'timetable',id||nonce,cid);break;
+      logAudit(action,'timetable',id||nonce,cid+' • '+(d.sessions?.map(x=>x.day).join(', ')||d.day||'removed'));break;
     }
     case 'attendance':{
       check(c&&date(d.date)<=today(),'Select today or an earlier date');

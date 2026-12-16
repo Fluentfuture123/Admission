@@ -116,14 +116,33 @@ export function payment(id,x,small,img){
   footer('Thank you for your payment. Keep this receipt for your records.');
   return p;
 }
-export function attendanceCode(id){
-  const p=page(70,70,12);p.qr(id,0,0,70);return p;
+export function gradeLabel(s,cls=''){
+  const parse=v=>String(v??'').trim().match(/^(?:(?:grade|class|std|standard)\s*[-.:]?\s*)?0*([1-9]|1[0-3])(?:st|nd|rd|th)?$/i)?.[1];
+  const grade=parse(s.grade)||parse(cls);
+  const course=cls&&!parse(cls)&&cls!=='Unassigned'?cls:'';
+  return grade?'Grade '+grade+(course?' • '+course:''):course||String(s.grade||'Unassigned');
+}
+export function attendanceCode(id,s={},cls='',img){
+  const p=page(86,124,12),{box,text,mark,qr}=p;
+  const mid=(v,y,size,color=navy,bold=700)=>text(v,43,y,76,size,color,bold,'center');
+  box(0,0,86,26,soft);
+  mark(img,6,5,15,false,true);
+  text(academy,24,10,58,4.65,navy,800);
+  text('STUDENT ATTENDANCE',24,17,57,2.85,blue,700);
+  box(0,25,86,1,green);
+  mid(s.name||id,34,5.3,navy,800);
+  mid(gradeLabel(s,cls),41,3.8,muted);
+  qr(id,14,45,58);
+  box(14,104,58,10,soft,3);
+  mid(id,109,4.7,blue,800);
+  mid('Show this code at attendance',119,3,green,600);
+  return p;
 }
 export async function identity(students,cls,img){
   const single=students.length===1;
   const p=single?page(210,297,10):page(297,210,10);
   const {box,text,qr,mark,ctx}=p;
-  const photos=await Promise.all(students.map(([,s])=>image(/^https:\/\//i.test(s.photoUrl)?s.photoUrl:null)));
+  const photos=await Promise.all(students.map(([,s])=>image(s.photoData?.startsWith('data:image/jpeg;base64,')?s.photoData:/^https:\/\//i.test(s.photoUrl)?s.photoUrl:null)));
   const w=53.98,h=85.6,gap=5,span=2*w+gap;
   text('STUDENT ID CARDS',14,9,100,3.2,blue,800);
   text('CR80   /   Actual size   /   100%',p.width-14,9,85,3,muted,600,'right');
@@ -153,7 +172,7 @@ export async function identity(students,cls,img){
     }
     center(x,'STUDENT',53,2.55,green,800);
     center(x,s.name,59.2,4.35,navy,800);
-    center(x,cls,66,3.15,muted,600);
+    center(x,gradeLabel(s,cls),66,3.15,muted,600);
     box(x+3,y+71,w-6,9,soft,2);
     center(x,id,75.5,3.85,blue,800);
     qr(id,Math.round((b+w/2-17)*10)/10,y+16,34);

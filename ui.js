@@ -1,5 +1,5 @@
-import {exportExcel} from './excel.js?v=spark4';
-import {numberFor} from './paper.js?v=spark4';
+import {exportExcel} from './excel.js?v=spark5';
+import {numberFor} from './paper.js?v=spark5';
 export const $=s=>document.querySelector(s), root=$('#workspace');
 export const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 export const entries=o=>Object.entries(o||{}), values=o=>Object.values(o||{});
@@ -30,19 +30,20 @@ document.addEventListener('click',event=>{
   try{
     const el=b.closest('.data'),headers=[...el.querySelectorAll('th')].map(th=>th.textContent);
     const indexes=headers.map((h,i)=>/^(Actions|Print|Mark attendance|Profile|Contact)$/.test(h)?-1:i).filter(i=>i>=0);
-    const rows=[...el.querySelectorAll('tbody tr')].map(tr=>indexes.map(i=>{
+    const visibleRows=[...el.querySelectorAll('tbody tr')].filter(tr=>!tr.hidden);
+    const rows=visibleRows.map(tr=>indexes.map(i=>{
       const td=tr.cells[i],clone=td.cloneNode(true);
       clone.querySelectorAll('button,progress').forEach(x=>x.remove());
       clone.querySelectorAll('a').forEach(x=>x.replaceWith(x.textContent+' • '+x.href));
       clone.querySelectorAll('br').forEach(x=>x.replaceWith('  /  '));
       return td.querySelector('input')?.value??clone.textContent.trim();
     }));
-    const ctx=[el.closest('dialog')?.querySelector('h2')?.textContent,...[...root.querySelectorAll('select')].map(x=>x.selectedOptions[0]?.text),root.querySelector('[name=date]')?.value,root.querySelector('[name=studentSearch]')?.value,root.querySelector('[name=query]')?.value].filter(Boolean).join('  •  ');
+    const ctx=[el.closest('dialog')?.querySelector('h2')?.textContent,...[...root.querySelectorAll('select')].map(x=>x.selectedOptions[0]?.text),root.querySelector('[name=date]')?.value,root.querySelector('[name=studentSearch]')?.value,root.querySelector('[name=query]')?.value,dialog.querySelector('[name=scoreSearch]')?.value||root.querySelector('[name=lookup]')?.value].filter(Boolean).join('  •  ');
     const names=indexes.map(i=>headers[i]);
     if(names[0]==='Student'&&rows.some(r=>r[0].includes('  /  '))){
       names.splice(1,0,'Student ID');
       rows.forEach((r,j)=>{
-        const source=el.querySelector('tbody').rows[j].cells[0];
+        const source=visibleRows[j].cells[0];
         r[0]=source.querySelector('b')?.textContent||r[0];r.splice(1,0,source.querySelector('small')?.textContent||'');
       });
     }
