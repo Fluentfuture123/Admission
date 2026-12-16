@@ -57,7 +57,7 @@
         </div>
 
         <!-- Login Form -->
-        <form id="loginForm" class="login-form" autocomplete="off">
+        <form method="post" target="_self" id="loginForm" class="login-form" autocomplete="off">
           <div class="input-group" id="emailGroup">
             <div class="input-icon" data-icon="mail"></div>
             <input 
@@ -94,12 +94,12 @@
             <label class="remember-checkbox">
               <input type="checkbox" id="rememberMe">
               <span class="checkmark"></span>
-              <span class="remember-text">Remember me</span>
+              <span class="remember-text">Remember email</span>
             </label>
             <a href="#" class="forgot-link" id="forgotPassword">Forgot password?</a>
           </div>
 
-          <button type="submit" class="login-btn" id="loginBtn">
+          <button type="submit" class="login-btn" id="loginBtn" disabled>
             <span class="btn-text">Sign In</span>
             <span class="btn-icon" data-icon="arrow-right"></span>
             <div class="btn-shine"></div>
@@ -109,7 +109,7 @@
         <!-- Security Badge -->
         <div class="security-badge">
           <span class="shield-icon" data-icon="shield-check"></span>
-          <span>Secure Admin Access</span>
+          <span>Stay signed in until logout • Use a trusted device</span>
         </div>
       </div>
 
@@ -143,10 +143,9 @@
     <div class="toast-message" id="toastMessage">Invalid credentials</div>
   </div>
 
-  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
-
+  <script src="ff-firebase-app-compat.js" integrity="sha384-ViccRjS0k/lvYsrtaKXk+ES61/4PAZlFI/mPHmLC1YWzK0AIbXbI5ZXDzcm3F8gH"></script>
+<script src="ff-firebase-auth-compat.js" integrity="sha384-+/4lqMnmLqwbdHXshvGDmBTeWlNoPRdjXi4ZsiBj10EhQXaTBe3RF5JZktdSjug6"></script>
   <script src="icons.js"></script>
-  <script src="Naz235.js?v=ims1"></script>
+  <script src="Naz235.js?v=21"></script>
 </body>
 </html>

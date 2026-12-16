@@ -17,7 +17,12 @@ const appConfig = {
 firebase.initializeApp(appConfig);
 
 // Session keys
-const SESSION_KEY = "ff_admin_session";
+const auth = firebase.auth();
+let loggingIn = false;
+try {
+  localStorage.removeItem('ff_admin_session');
+  sessionStorage.removeItem('ff_admin_session');
+} catch {}
 const THEME_KEY = "ff_admin_theme";
 const REMEMBER_KEY = "ff_admin_remember";
 
@@ -39,19 +44,18 @@ const particlesContainer = document.getElementById("particles");
 /* ============================================ */
 
 document.addEventListener("DOMContentLoaded", () => {
-  // Check authentication first - if logged in, go to admin immediately
-  firebase.auth().onAuthStateChanged((user) => {
-    if (user) {
-      redirectToAdmin();
+  loginForm.addEventListener("submit", handleLogin);
+  auth.onAuthStateChanged(user=>{
+    if(user){
+      if(!loggingIn)redirectToAdmin();
       return;
     }
-
-    // Not logged in - initialize login page normally
     initTheme();
     createParticles();
     loadRememberedEmail();
     setupEventListeners();
-  });
+    loginBtn.disabled=false;
+  },()=>showToast("Could not restore sign-in. Please reload the page.","error"));
 });
 
 /* ============================================ */
@@ -59,7 +63,7 @@ document.addEventListener("DOMContentLoaded", () => {
 /* ============================================ */
 
 function initTheme() {
-  const savedTheme = localStorage.getItem(THEME_KEY);
+  let savedTheme;try{savedTheme=localStorage.getItem(THEME_KEY)}catch{}
   const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 
   if (savedTheme === "dark" || (!savedTheme && prefersDark)) {
@@ -120,7 +124,7 @@ function createParticles() {
 /* ============================================ */
 
 function loadRememberedEmail() {
-  const remembered = localStorage.getItem(REMEMBER_KEY);
+  let remembered;try{remembered=localStorage.getItem(REMEMBER_KEY)}catch{return}
   if (remembered) {
     try {
       const data = JSON.parse(remembered);
@@ -160,6 +164,7 @@ function togglePasswordVisibility() {
 function handleLogin(e) {
   e.preventDefault();
 
+  if (loggingIn || loginBtn.disabled) return;
   const email = emailInput.value.trim();
   const password = passwordInput.value;
 
@@ -185,16 +190,17 @@ function handleLogin(e) {
     return;
   }
 
+  loggingIn=true;
   setLoading(true);
-
-  // Authentication
-  firebase.auth().signInWithEmailAndPassword(email, password)
-    .then((userCredential) => {
-      saveRememberedEmail(email);
-      createSession(email);
+  auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)
+    .then(()=>auth.signInWithEmailAndPassword(email,password))
+    .then(()=>{
+      passwordInput.value="";
+      try {saveRememberedEmail(email)} catch {}
       showSuccessAnimation();
     })
-    .catch((error) => {
+    .catch((error)=>{
+      loggingIn=false;
       if (error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
         setLoading(false);
         showToast("Invalid email or password. Please try again.", "error");
@@ -211,51 +217,6 @@ function handleLogin(e) {
         shakeCard();
       }
     });
-}
-
-/* ============================================ */
-/* SESSION MANAGEMENT                           */
-/* ============================================ */
-
-function createSession(email) {
-  const session = {
-    email: email,
-    loggedInAt: new Date().toISOString(),
-    expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
-  };
-
-  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-  sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
-}
-
-function isLoggedIn() {
-  const localSession = localStorage.getItem(SESSION_KEY);
-  const sessionSession = sessionStorage.getItem(SESSION_KEY);
-
-  const sessionData = localSession || sessionSession;
-
-  if (!sessionData) return false;
-
-  try {
-    const session = JSON.parse(sessionData);
-    const now = new Date();
-    const expiresAt = new Date(session.expiresAt);
-
-    if (now > expiresAt) {
-      logout();
-      return false;
-    }
-
-    return true;
-  } catch (e) {
-    logout();
-    return false;
-  }
-}
-
-function logout() {
-  localStorage.removeItem(SESSION_KEY);
-  sessionStorage.removeItem(SESSION_KEY);
 }
 
 /* ============================================ */
@@ -286,6 +247,7 @@ function shakeCard() {
 }
 
 function setLoading(loading) {
+  loginBtn.disabled=loading;
   if (loading) {
     loginBtn.classList.add("loading");
     loginBtn.querySelector('.btn-text').textContent = "Signing in...";
@@ -333,7 +295,7 @@ function showSuccessAnimation() {
 }
 
 function redirectToAdmin() {
-  window.location.href = "admin.html";
+  if(auth.currentUser)window.location.replace("admin.html");
 }
 
 /* ============================================ */
@@ -350,9 +312,7 @@ function isValidEmail(email) {
 /* ============================================ */
 
 function setupEventListeners() {
-  if (loginForm) {
-    loginForm.addEventListener("submit", handleLogin);
-  }
+
 
   if (togglePassword) {
     togglePassword.addEventListener("click", togglePasswordVisibility);
@@ -402,19 +362,3 @@ if (forgotPassword) {
   });
 }
 
-/* ============================================ */
-/* SECURITY: CLEAR SENSITIVE DATA ON EXIT       */
-/* ============================================ */
-
-window.addEventListener("beforeunload", () => {
-  // sessionStorage clears automatically on tab close
-});
-
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden && passwordInput) {
-    // Optional: passwordInput.value = "";
-  }
-});
-
-console.log("Fluent Future Login System initialized");
-console.log("Press Ctrl+Shift+L to toggle dark mode");

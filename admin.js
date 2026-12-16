@@ -887,13 +887,19 @@ function setupCloudSync() {
 /*  AUTH GUARD & LOGOUT                                         */
 /* ============================================================ */
 function subsKey(id){return getSubmissions().find(s=>s.admissionNumber===id)?.cloudKey || id}
-function initAuthGuard(){
- firebase.auth().onAuthStateChanged(user=>{
+async function initAuthGuard(){
+ const auth=firebase.auth();
+ try{await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)}
+ catch{clearTimeout(authTimeout);authProblem('Enable site storage in this browser, then retry.');return}
+ let activeUid=null;
+ auth.onAuthStateChanged(user=>{
   if(!user){
     const id=new URLSearchParams(location.hash.slice(1)).get('attend');
     if(id&&id.length<=128)try{sessionStorage.setItem('ff-attendance',JSON.stringify({id,until:Date.now()+600000}))}catch{}
     location.replace('Naz235.html');return
    }
+  if(activeUid&&activeUid!==user.uid){location.reload();return}
+  activeUid=user.uid;
   const denied=()=>{document.body.textContent="No staff role assigned. Contact the administrator."; firebase.auth().signOut()};
   db.ref('admin_uid').on('value',snap=>{
    const role=snap.val()===user.uid?'admin':null;
@@ -903,11 +909,19 @@ function initAuthGuard(){
    if(role==='admin')setupCloudSync();
    window.startInstitute(role);
    authOverlayHide();
-  },denied);
+  },()=>{
+    clearTimeout(authTimeout);
+    const guard=document.getElementById('authChecking');
+    if(!guard)return;
+    document.body.replaceChildren(guard);
+    guard.classList.remove('hidden');
+    authProblem('Could not confirm admin access. Check your connection and retry.');
+  });
  },()=>{clearTimeout(authTimeout);authProblem('Sign-in could not be checked. Please sign in again.')});
 }
 function authOverlayHide(){clearTimeout(authTimeout);document.getElementById('authChecking').classList.add('hidden')}
 
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 function handleLogout() {
   if (!confirm("Are you sure you want to logout?")) return;
 
@@ -920,8 +934,7 @@ function handleLogout() {
   renderSubmissions();
 
   firebase.auth().signOut().then(() => {
-    localStorage.removeItem("ff_admin_session");
-    sessionStorage.removeItem("ff_admin_session");
+    try{sessionStorage.removeItem("ff-attendance")}catch{}
     window.location.replace("Naz235.html");
   }).catch((error) => {
     console.error("Logout error:", error);
