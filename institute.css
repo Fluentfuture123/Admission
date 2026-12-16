@@ -258,3 +258,23 @@ button.ffChoice[aria-expanded=true]::after{transform:translateY(2px) rotate(225d
   .ff .findBar button{padding-inline:10px}
   .ff .matches .row{width:100%}
 }
+dialog.ff.wideAward{width:min(1160px,97vw)}
+.ff .awardEdit{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(290px,1fr);gap:24px;align-items:start}
+.ff .awardEdit>div{min-width:0}
+.ff .awardEdit label{margin:0 0 10px}
+.ff .awardEdit input[type=color]{height:42px;padding:4px}
+.ff .awardPreview{position:sticky;top:0;background:#f3f7fc;border-radius:14px;padding:14px;z-index:2;text-align:center}
+.ff .awardPreview canvas{display:block;width:100%;margin:0 auto 10px;box-shadow:0 5px 18px #17314d24}
+.ff .awardPreview small{line-height:1.5;display:block}
+.ff .rollResult{border-radius:12px;background:#fff0da;color:#814203;padding:14px;font-weight:700;overflow-wrap:anywhere}
+.ff .rollResult.good{background:#dcfce7;color:#166534}
+.ff #reader video{max-height:42dvh;object-fit:contain}
+.ff #recentRoll{font-size:.88rem;color:#475569}
+@media(max-width:800px){
+ dialog.ff.wideAward{width:100%}
+ .ff .awardEdit{grid-template-columns:minmax(0,1fr);gap:14px}
+ .ff .awardPreview{padding:7px}
+ .ff .awardPreview canvas{width:min(100%,42dvh);margin-bottom:4px}
+ .ff .awardPreview small{font-size:11px}
+}
+@media(max-height:500px){.ff .awardPreview{position:static}}

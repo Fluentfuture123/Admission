@@ -1,4 +1,4 @@
-import {modal,dialog,row,field,esc,button} from './ui.js?v=spark5';
+import {modal,dialog,row,field,esc,button} from './ui.js?v=17';
 
 const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 const sets={'Whole week':days,Weekdays:days.slice(0,5),Weekend:days.slice(5),'Mon / Wed / Fri':['Mon','Wed','Fri'],'Tue / Thu':['Tue','Thu'],Clear:[]};
@@ -7,7 +7,7 @@ export function sessionForm(classId,className,cls,save,existing=null){
   const single=!!existing,initial=existing||cls;
   const dayList=days.map(d=>`<label class="dayChoice"><input type="checkbox" name="days" value="${d}" ${d===existing?.day?'checked':''}><span>${d}</span></label>`).join('');
   const preset=Object.keys(sets).map(v=>button(v,'preset',v)).join('');
-  const config=(suffix,x)=>row(field('Teacher','teacherName'+suffix,x.teacherName),field('Classroom (optional)','room'+suffix,x.room??x.roomNumber,'text','placeholder="e.g. Hall A or Lab 2"'))+
+  const config=(suffix,x)=>row(field('Subject (optional)','subject'+suffix,x.subject||'','text','maxlength="80" placeholder="English, Tamil…"'),field('Teacher','teacherName'+suffix,x.teacherName),field('Classroom (optional)','room'+suffix,x.room??x.roomNumber,'text','placeholder="e.g. Hall A or Lab 2"'))+
     row(field('Starts','startTime'+suffix,x.startTime||'','time'),field('Ends','endTime'+suffix,x.endTime||'','time'));
   const original=initial.startTime&&single?initial:{...initial,startTime:'',endTime:''};
   const controls=single?'<p>Change the day, teacher, room or time for this weekly session.</p>':
@@ -24,7 +24,7 @@ export function sessionForm(classId,className,cls,save,existing=null){
     },single?'Save changes':'Save sessions');
   const form=dialog.querySelector('form'),custom=form.elements.custom;
   const selected=()=>[...form.querySelectorAll('[name=days]:checked')].map(el=>el.value);
-  const read=suffix=>Object.fromEntries(['teacherName','room','startTime','endTime'].map(k=>[k,form.elements[k+suffix].value.trim()]));
+  const read=suffix=>Object.fromEntries(['teacherName','subject','room','startTime','endTime'].map(k=>[k,form.elements[k+suffix].value.trim()]));
   function group(el,active){
     el.hidden=!active;
     el.querySelectorAll('input,button').forEach(i=>i.disabled=!active);

@@ -9,6 +9,9 @@ export function numberFor(id,x){
   if(id.length<=14)return id;
   return 'R-'+id.replace(/-/g,'').slice(0,10).toUpperCase();
 }
+export function attendanceLink(id){
+ const u=new URL('admin.html',location.href);u.hash='attend='+encodeURIComponent(id);return u.href;
+}
 const brandUrl='IMG/logo.jpeg';
 async function image(url){
   if(!url)return null;
@@ -132,7 +135,7 @@ export function attendanceCode(id,s={},cls='',img){
   box(0,25,86,1,green);
   mid(s.name||id,34,5.3,navy,800);
   mid(gradeLabel(s,cls),41,3.8,muted);
-  qr(id,14,45,58);
+  qr(attendanceLink(id),14,45,58);
   box(14,104,58,10,soft,3);
   mid(id,109,4.7,blue,800);
   mid('Show this code at attendance',119,3,green,600);
@@ -175,7 +178,7 @@ export async function identity(students,cls,img){
     center(x,gradeLabel(s,cls),66,3.15,muted,600);
     box(x+3,y+71,w-6,9,soft,2);
     center(x,id,75.5,3.85,blue,800);
-    qr(id,Math.round((b+w/2-17)*10)/10,y+16,34);
+    qr(attendanceLink(id),Math.round((b+w/2-17)*10)/10,y+16,34);
     center(b,id,51.5,3.5,blue,800);
     box(b+4,y+55,w-8,.25,line);
     center(b,'BLOOD GROUP',59.5,2.45,muted);
@@ -198,14 +201,14 @@ export function schedule(cls,slots,img,student='',index=0,count=1){
     text(d,x+9.8,76,16,3.65,active.has(d)?green:muted,active.has(d)?800:500,'center');
   });
   box(12,89,186,14,navy,2);
-  const cols=[17,47,105,166],widths=[26,54,56,27];
-  ['DAY','TIME','TEACHER','ROOM'].forEach((s,i)=>text(s,cols[i],96,widths[i],3.2,'white',700));
+  const cols=[16,36,78,121,166],widths=[18,40,40,43,29];
+  ['DAY','TIME','SUBJECT','TEACHER','ROOM'].forEach((s,i)=>text(s,cols[i],96,widths[i],3.2,'white',700));
   slots.forEach((s,i)=>{
     const y=114+Math.min(25,145/Math.max(1,slots.length-1))*i;
     const h=slots.length>7?14:20;
     box(12,y-h/2,186,h,i%2?'#f4f8fc':'#edf6ff',2);
     box(12,y-h/2,1.3,h,i%2?green:blue);
-    [s.day,s.startTime+' – '+s.endTime,s.teacherName,s.room].forEach((v,j)=>text(v,cols[j],y,widths[j],j===1?4.2:3.85,j===0?blue:navy,j<2?800:600));
+    [s.day,s.startTime+' – '+s.endTime,s.subject||'—',s.teacherName,s.room||'—'].forEach((v,j)=>text(v,cols[j],y,widths[j],j===1?4.2:3.85,j===0?blue:navy,j<2?800:600));
   });
   if(slots.length<7)text('Please arrive before your session begins.',12,266,185,3.65,green,700);
   footer('Weekly timetable    /    '+(index+1)+' of '+count);

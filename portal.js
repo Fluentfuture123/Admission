@@ -25,7 +25,7 @@ async function lookup(){
       result.innerHTML='<p class="problem">This certificate is no longer valid. Contact the academy.</p>';return;
     }
     result.innerHTML='<section class="sheet">'+badge('Valid certificate')+
-      '<h2>'+esc(x.studentName)+'</h2><p>'+esc(x.className)+' · Grade '+esc(x.grade)+'</p><p>Issued '+esc(x.issueDate)+'</p><small>'+esc(code)+'</small>'+
+       '<p>'+esc(x.academy||'Fluent Future Academy')+' · '+esc(x.title||'Certificate of Completion')+'</p><h2>'+esc(x.studentName)+'</h2><p>'+esc(x.className)+' · Grade '+esc(x.grade)+'</p><p>Issued '+esc(x.issueDate)+'</p><small>'+esc(code)+'</small>'+
       '<p lang="ta">சான்றிதழ் செல்லுபடியாகிறது. பெயர், வகுப்பு, மதிப்பெண் தரம், தேதி ஆகியவை சான்றிதழுடன் பொருந்துகிறதா என்று பார்க்கவும்.</p></section>';
   }catch{
     if(seq===request)result.innerHTML='<p class="problem">Unable to reach the register. Check your connection and try again.</p>';

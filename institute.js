@@ -1,8 +1,16 @@
-import {$,root,esc,entries,values,cash,button as btn,badge,field,select,row,panel,cards,link,table,dialog,modal,error,load,receiptRows,certificateRows,today} from './ui.js?v=spark5';
-import {numberFor,ordered} from './paper.js?v=spark5';
-import {ids,receipt,certificate,timetableFile,studentQR} from './print.js?v=spark5';
+import {roll,identify,pendingAttendance,confirmEntry} from './roll.js?v=17';
+import {designer} from './awards.js?v=17';
+let feeClass='',admissionClass='',lastScreen='',pending=true;
+const plans=new Map();
+const activePlan=cls=>data.classes?.[cls]?.activePlan||'main';
+const planOptions=cls=>Object.entries({main:'Weekly timetable',...data.classes?.[cls]?.plans});
+const chosenPlan=cls=>planOptions(cls).some(([k])=>k===plans.get(cls))?plans.get(cls):activePlan(cls);
+const planName=(cls,id)=>planOptions(cls).find(([k])=>k===id)?.[1]||'Weekly timetable';
+import {$,root,esc,entries,values,cash,button as btn,badge,field,select,row,panel,cards,link,table,dialog,modal,error,load,receiptRows,certificateRows,today} from './ui.js?v=17';
+import {numberFor,ordered} from './paper.js?v=17';
+import {ids,receipt,certificate,timetableFile,studentQR} from './print.js?v=17';
 
-import {sessionForm,photoEditor} from './options.js?v=spark6';
+import {sessionForm,photoEditor} from './options.js?v=17';
 
 let lookup='';
 const compact=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/[\s\-_.]+/g,'');
@@ -22,15 +30,15 @@ function suggestions(){
   const targets=all.filter(([,s])=>!scoped()||tab==='Timetable'||!inClass(s,cid));
   if(!targets.length)return '';
   const hits=targets.slice(0,8).map(([id,s])=>{
-    const groups=[...new Set([s.classId,s.gradeClass].filter(i=>i&&data.classes?.[i]))];
+    const groups=classes().filter(([i])=>inClass(s,i)).map(([i])=>i);
     const commands=scoped()&&groups.length?groups.map(i=>btn(className(i),'jumpClass',i)).join(''):btn('Manage','manage',id);
     return '<div class="hit">'+who(id,s)+row(commands)+'</div>';
   });
   return '<div class="matches"><small>'+targets.length+(scoped()&&tab!=='Timetable'?' in other classes or unassigned':' matches')+(targets.length>8?' • Showing 8. Refine your search.':'')+'</small>'+hits.join('')+'</div>';
 }
 function bodyMarkup(){
-  const requiresClass=['Timetable','Attendance','Gradebook','Certificates'].includes(tab);
-  return requiresClass&&!cid?row('Create a class first.',primary('Open classes','tab','Classes')):pages[tab]();
+  const requiresClass=['Classes','Timetable','Attendance','Gradebook','Certificates'].includes(tab);
+  return requiresClass&&!cid?row('No active students with a class. Set the grade in Admissions.',primary('Admissions','tab','Admissions')):pages[tab]();
 }
 function applyLookup(){
   $('#suggestions').innerHTML=suggestions();
@@ -38,14 +46,16 @@ function applyLookup(){
 }
 
 
-let current='',studentSearch='',studentClass='',role,admin,tab,cid='',day=today(),filter='All',query='',data={},serial=0,charts=[],scanner,dirty=false;
+let current='',studentSearch='',studentClass='',role,admin,tab,cid='',day=today(),filter='All',query='',data={},serial=0,charts=[],dirty=false;
 const tabs={
   admin:['Students','Admissions','Overview','Classes','Attendance','Timetable','Fees','Gradebook','Certificates','Audit logs'],
   teacher:['Overview','Students','Classes','Attendance','Timetable','Gradebook','Certificates','Leave'],
   accountant:['Overview','Fees']
 };
 const className=id=>data.classes?.[id]?.name||data.classes?.[id]?.className||id||'Unassigned';
-const classes=()=>entries(data.classes).map(([id])=>[id,className(id)]).sort((a,b)=>a[1].localeCompare(b[1],'en',{numeric:true}));
+const classes=()=>{
+ const used=new Set(students().filter(([,s])=>s.status==='active').flatMap(([,s])=>[s.classId,s.gradeClass]));
+ return entries(data.classes).filter(([id])=>used.has(id)).map(([id])=>[id,className(id)]).sort((a,b)=>a[1].localeCompare(b[1],'en',{numeric:true}));};
 const inClass=(s,i)=>!!i&&(s.classId===i||s.gradeClass===i);
 const classLabels=s=>[...new Set([s.classId,s.gradeClass].filter(Boolean))].map(className).join(' · ')||'Unassigned';
 const students=()=>entries(data.students);
@@ -69,8 +79,8 @@ function notify(s,absent=false){
     `Dear Parent, the outstanding tuition balance for ${s.name} is ${cash(due(s))}. Please arrange payment or contact us for assistance.\nஅன்புள்ள பெற்றோரே, ${s.name} செலுத்த வேண்டிய மீதிக் கட்டணம் ${cash(due(s))}. தயவுசெய்து கட்டணத்தைச் செலுத்தவும்.`;
   return link('https://wa.me/'+number+'?text='+encodeURIComponent(text+'\n'+school),absent?'Notify Parent':'Remind');
 }
-function kpis(){
-  const sum=k=>students().reduce((n,[,s])=>n+Number(s[k]||0),0);
+function kpis(list=students()){
+  const sum=k=>list.reduce((n,[,s])=>n+Number(s[k]||0),0);
   const expected=sum('totalFee'),paid=sum('paidFee');
   return cards([['Total expected',cash(expected)],['Total collected',cash(paid)],['Pending dues',cash(expected-paid)]]);
 }
@@ -92,7 +102,7 @@ function summary(){
   }).catch(error);
   return cards([['Active',active],['Dropped',graphs[0][3][1]],['Classes',classes().length]])+(role==='teacher'?'':kpis())+'<div class="graphs">'+graphs.map(([label],i)=>panel(label,`<div class="graph"><canvas id="graph${i}"></canvas></div>`)).join('')+'</div>';
 }
-const slotsFor=cls=>ordered(entries(data.timetables).filter(([,v])=>v.classId===cls).map(([id,x])=>({...x,id})));
+const slotsFor=(cls,plan=chosenPlan(cls))=>ordered(entries(data.timetables).filter(([,v])=>v.classId===cls&&(v.plan||'main')===plan).map(([id,x])=>({...x,id})));
 const who=(id,s)=>`<div class="studentLabel"><span class="avatar">${s.photoData?.startsWith('data:image/jpeg;base64,')?'<img alt="" src="'+esc(s.photoData)+'">':esc(s.name?.trim()?.charAt(0)?.toUpperCase()||'•')}</span><div>${name(id,s)}</div></div>`;
 function rosterList(){
   const q=studentSearch.toLowerCase().trim();
@@ -103,7 +113,7 @@ function directory(){
   if(current&&data.students?.[current])return hub(current,data.students[current]);
   current='';
   return `<div class="intro"><div><h3>Student directory</h3><p>Find a student, then choose Manage for their profile, payments and results.</p></div><a class="btn-control btn-export" href="form.html" target="_blank" rel="noopener">+ Add student</a></div>`+
-  row(field('Search name, student ID or phone','studentSearch',studentSearch,'search','autocomplete="off" placeholder="Name, ID or phone"'),select('Filter by class','studentClass',[['','All classes'],['-','Unassigned'],...classes()],studentClass,false),studentClass&&studentClass!=='-'?primary('Print class IDs','ids'):btn('Print class IDs','chooseClass'))+
+  row(field('Search name, student ID or phone','studentSearch',studentSearch,'search','autocomplete="off" placeholder="Name, ID or phone"'),select('Filter by class','studentClass',[['','All classes'],...(students().some(([,v])=>!v.classId)?[['-','Unassigned']]:[]),...classes()],studentClass,false),studentClass&&studentClass!=='-'?primary('Print class IDs','ids'):btn('Print class IDs','chooseClass'))+
   '<div id="rosterList">'+rosterList()+'</div>';
 }
 function hub(id,s){
@@ -111,12 +121,12 @@ function hub(id,s){
  const history=entries(data.attendance).flatMap(([cls,dates])=>entries(dates).filter(([,marks])=>marks[id]).map(([date,marks])=>[date,marks,cls])).sort((a,b)=>b[0].localeCompare(a[0]));
  const pct=rate(history.map(([,marks])=>marks[id]));
  const receipts=own(data.fees),certs=own(data.certificates);
- const assigned=s.classId&&data.classes?.[s.classId];
+ const assigned=s.classId&&data.classes?.[s.classId]&&s.status==='active';
  const legacy=getSubmissions().some(x=>x.cloudKey===id);
  return row(btn('← All students','back'),badge(s.status),badge(classLabels(s)))+
  `<div class="student-head">${who(id,s)}<p>${esc(s.parentPhone||s.phone||'Phone missing')} · Blood group ${esc(s.bloodGroup||'—')}</p></div>`+
  row(primary('Edit profile & documents','profile',id),btn(s.photoData||s.photoUrl?'Change ID photo':'Add ID photo','photo',id,'btn-export'),legacy?btn('Edit admission','editAdmission',id):'',btn('QR code','qr',id),btn('ID card','id',id))+
- (!assigned?'<p class="tip">Set the admission grade or choose a class in Edit profile & documents before scanning attendance.</p>':'')+
+ (!assigned&&s.status==='active'?'<p class="tip">Set the admission grade or choose a class in Edit profile & documents before scanning attendance.</p>':'')+
  cards([['Attendance',pct==null?'No marks':pct+'%'],['Paid',cash(s.paidFee)],['Due',cash(due(s))]])+
  panel('Payments',row(badge(status(s)),btn('Set fee','tuition',id),due(s)>0?primary('Collect fee','pay',id)+notify(s):'')+(entries(receipts).length?receiptRows(receipts):'<p>No receipts yet.</p>'))+
  panel('Learning',row(btn('Progress','progress',id),assigned?btn('Class timetable','schedule',id):'',assigned?btn('Take attendance','toClass',s.classId):'')+
@@ -125,7 +135,7 @@ function hub(id,s){
 }
 function profile(id,s){
   const docs=[['identity','ID proof'],['birth','Birth certificate'],['marks','Previous marksheet']];
-  modal(s.name+' • '+id,row(select('Class assignment','classId',[['',s.gradeClass?'Use admission grade • '+className(s.gradeClass):'Unassigned'],...classes()],s.manualClass??s.classId,false),select('Status','status',['active','dropped'],s.status))+
+  modal(s.name+' • '+id,row(select('Class assignment','classId',[['',s.gradeClass?'Use admission grade • '+className(s.gradeClass):'Unassigned'],...(s.manualClass&&!classes().some(([i])=>i===s.manualClass)?[[s.manualClass,className(s.manualClass)+' (current)']]:[]),...classes()],s.manualClass??s.classId,false),select('Status','status',['active','dropped'],s.status))+
     row(field('Parent phone','parentPhone',s.parentPhone||s.phone,'tel'),field('Blood group','bloodGroup',s.bloodGroup,'text','maxlength="12"'))+
     field('Photo URL (optional)','photoUrl',s.photoUrl,'url','')+'<small>Use Manage → Add ID photo to upload a picture. A new link replaces an uploaded photo.</small>'+'<h3>Student documents</h3><p>Paste a restricted sharing link from your school drive for each document, then save. Only links are stored here. Clear a link and save to remove it. The original file stays in your drive.</p>'+
     docs.map(([k,t])=>row(field(t+' link (optional)',k,s.documents?.[k],'url','placeholder="https://…"'),link(s.documents?.[k],'Preview'),link(s.documents?.[k],'Download',true))).join(''),
@@ -133,7 +143,7 @@ function profile(id,s){
 }
 function classPage(){
   const c=data.classes?.[cid];
-  return row(classes().length?selector():'',primary('New class','newClass'),c?btn('Edit class','editClass'):'',c&&!c.autoGroup?danger('Delete class','deleteClass',cid):'')+(c?
+  return row(selector(),btn('Edit class','editClass'))+(c?
     panel('Students • '+className(cid),row(badge(visible().length+' active'),btn('Attendance','toClass',cid),btn(compact(lookup)?'Print matching IDs':'Print class IDs','groupIds',cid))+
       table(['Student','Status','Actions'],students().filter(([i,s])=>inClass(s,cid)&&matches(i,s)).map(([id,s])=>[who(id,s),badge(s.status),row(primary('Manage','manage',id),btn('ID card','id',id),btn('QR code','qr',id))]),'Class roster'))+
     panel('Teacher & materials',row(badge(c.teacherName||'Teacher unassigned'),c.roomNumber?badge('Classroom • '+c.roomNumber):'',esc(values(c.scheduleDays).join(' · ')),primary('Post material','material'))+
@@ -141,38 +151,27 @@ function classPage(){
 }
 function timetable(){
   const slots=slotsFor(cid);
-  return heading(primary('Add session','slot'),slots.length?btn('PDF, image & share','schedule','','btn-export'):'')+
-    (slots.length?table(['Day','Time','Class','Teacher','Classroom','Actions'],slots.map(x=>[badge(x.day),esc(x.startTime+' – '+x.endTime),esc(className(x.classId)),esc(x.teacherName),esc(x.room||'—'),row(btn('Edit','editSlot',x.id),danger('Delete','deleteSlot',x.id))]),'Timetable'):'<p class="tip">Add your first session to create the weekly timetable for this class.</p>');
+  const plan=chosenPlan(cid),live=plan===activePlan(cid);
+  return heading(select('Timetable','chosenPlan',planOptions(cid),plan),btn('New timetable','newPlan'),btn('Rename','renamePlan'))+
+    row(badge(live?'Active':'Inactive'),!live&&slots.length?btn('Make active','activatePlan'):'',primary('Add session','slot'),slots.length?btn('PDF, image & share','schedule','','btn-export'):'')+
+    (slots.length?table(['Day','Time','Subject','Teacher','Classroom','Actions'],slots.map(x=>[badge(x.day),esc(x.startTime+' – '+x.endTime),esc(x.subject||"—"),esc(x.teacherName),esc(x.room||'—'),row(btn('Edit','editSlot',x.id),danger('Delete','deleteSlot',x.id))]),'Timetable'):'<p class="tip">Add your first session to create the weekly timetable for this class.</p>');
 }
 function attendance(){
-  return '<p class="tip">Each student already has a QR code. Open Students → QR code to download it. Select the class and date here before scanning.</p>'+heading(field('Date','date',day,'date','max="'+today()+'"'),primary(compact(lookup)?'Mark '+visible().length+' matching present':'Mark All Present','all'),btn('Scan QR','scan'),btn('Student QR codes','showQR'))+
+  return '<p class="tip">Select a class and date. Scan QR keeps the camera open for the whole class. You can also use an ID photo or type the admission number.</p>'+heading(field('Date','date',day,'date','max="'+today()+'"'),primary(compact(lookup)?'Mark '+visible().length+' matching present':'Mark All Present','all'),btn('Scan QR','scan'),btn('Student QR codes','showQR'))+
     table(['Student','Status','Mark attendance','Contact'],visible().map(([i,x])=>{
       const current=data.attendance?.[cid]?.[day]?.[i]?.status;
       return [name(i,x),badge(current||'Unmarked'),row(...['present','absent','late'].map(t=>btn(t[0].toUpperCase()+t.slice(1),t,i,t===current?'btn-refresh':'soft'))),current==='absent'?notify(x,true):''];
     }),'Attendance');
 }
 async function scan(){
-  await load('Html5Qrcode','https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js');
-  modal('Scan student ID','<div id="reader"></div><p id="scanInfo">Show the student QR code to the camera.</p>');
-  let busy=false;
-  const camera=new Html5Qrcode('reader');scanner=camera;
-  const stop=async()=>{scanner=null;if(camera.isScanning)await camera.stop();camera.clear()};
-  dialog.addEventListener('close',()=>stop().catch(()=>{}),{once:true});
-  await camera.start({facingMode:'environment'},{fps:8},async id=>{
-    if(busy||scanner!==camera)return;
-    const student=members().find(([i])=>i===id);
-    if(!student){$('#scanInfo').textContent='ID not in this class';return}
-    busy=true;
-    try{
-      await mark({[id]:'present'});
-      if(dialog.open&&scanner===camera)dialog.close();
-    }catch(e){error(e)}finally{busy=false}
-  });
-  if(!dialog.open||scanner!==camera)await stop();
+ const cls=cid,date=day;
+ await roll(className(cls),date,members(),data.attendance?.[cls]?.[date]||{},(id,replace)=>save('attendance',{classId:cls,date,scan:true,replace,marks:{[id]:'present'}}));
 }
+
 function fees(){
-  return kpis()+row(btn('Verify receipt','lookupReceipt'),select('Payment status','filter',['All','Paid','Partial','Pending','Unbilled'],filter))+
-    table(['Student','Status','Expected','Collected','Due','Actions'],students().filter(([i,s])=>matches(i,s)&&(filter==='All'||status(s)===filter)).map(([i,s])=>[name(i,s),badge(status(s)),cash(s.totalFee),cash(s.paidFee),cash(due(s)),row(btn('Set fee','tuition',i),due(s)>0?primary('Collect fee','pay',i)+notify(s):'')]),'Fees')+panel('Receipt register',receiptRows(Object.fromEntries(entries(data.fees).filter(([,x])=>matchRecord(x)))));
+  const selected=students().filter(([,s])=>!feeClass||inClass(s,feeClass));
+  return kpis(selected)+row(btn('Verify receipt','lookupReceipt'),select('Class','feeClass',[['','All classes'],...classes()],feeClass,false),select('Payment status','filter',['All','Paid','Partial','Pending','Unbilled'],filter))+
+    table(['Student','Status','Expected','Collected','Due','Actions'],selected.filter(([i,s])=>matches(i,s)&&(filter==='All'||status(s)===filter)).map(([i,s])=>[name(i,s),badge(status(s)),cash(s.totalFee),cash(s.paidFee),cash(due(s)),row(btn('Set fee','tuition',i),due(s)>0?primary('Collect fee','pay',i)+notify(s):'')]),'Fees')+panel('Receipt register',receiptRows(Object.fromEntries(entries(data.fees).filter(([,x])=>matchRecord(x)&&(!feeClass||inClass(data.students?.[x.studentId]||{},feeClass))))));
 }
 function exam(id){
   const x=data.assessments?.[cid]?.[id],list=members();
@@ -212,7 +211,7 @@ function academics(){
     table(['Exam','Date','Maximum','Actions'],exams().map(([i,x])=>[esc(x.examTitle),esc(x.date),esc(x.maxMarks),row(btn('Enter marks','exam',i),danger('Delete','deleteExam',i))]),'Exams'))+
     table(['Student','Average','Grade','Actions'],visible().map(([i,s])=>{
       const p=results(i),issued=values(data.certificates).some(x=>x.classId===cid&&x.studentId===i&&x.isValid);
-      return [name(i,s),p==null?'Incomplete':p.toFixed(1)+'%',p==null?'—':badge(grade(p)),row(btn('Progress','progress',i),cert&&p>=40&&!issued?primary('Issue','issue',i):'')];
+      return [name(i,s),p==null?'Incomplete':p.toFixed(1)+'%',p==null?'—':badge(grade(p)),row(btn('Progress','progress',i),cert&&p>=40&&!issued?primary('Design & issue','issue',i):'')];
     }),'Progress')+(cert?certificateRows(Object.fromEntries(entries(data.certificates).filter(([,x])=>matchRecord(x)&&(x.classId===cid||!x.classId&&x.className===className(cid)))),admin):'');
 }
 function progress(id,s){
@@ -231,16 +230,36 @@ function events(){
 }
 const pages={Overview:summary,Students:directory,Classes:classPage,Timetable:timetable,Attendance:attendance,Fees:fees,Gradebook:academics,Certificates:academics,'Audit logs':logs};
 function render(){
+  const screen=tab+'|'+current;
+  if(screen!==lastScreen){
+    lastScreen=screen;
+    const host=tab==='Admissions'?$('#legacy'):root;
+    if(host.animate&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
+      host.animate([{opacity:0,transform:'translateY(22px)'},{opacity:1,transform:'translateY(0)'}],{duration:520,easing:'cubic-bezier(.16,1,.3,1)'});
+    }
+  }
   charts.forEach(x=>x.destroy());charts=[];
   
   const tabsHtml=tabs[role].map(t=>btn(t,'tab',t,tab===t?'btn-refresh':'soft')).join('');
   $('#tabs').innerHTML=`<div class="modulebar"><label>Go to<select name="module" class="edit-input" aria-label="Go to section">${tabs[role].map(t=>`<option ${t===tab?'selected':''}>${t}</option>`).join('')}</select></label>${btn('Sign out','logout')}</div><div class="desktopNav">${tabsHtml}<a href="portal.html">Verify certificate</a>${btn('Sign out','logout')}</div>`;
   $('#tabs select').onchange=e=>action('tab',e.target.value);
   $('#legacy').hidden=tab!=='Admissions';root.hidden=tab==='Admissions';
-  if(root.hidden){root.innerHTML='';return}
-  if(tab!=='Students'&&(!cid||!data.classes?.[cid]))cid=classes()[0]?.[0]||'';
+  const available=classes();
+  if(!available.some(([i])=>i===feeClass))feeClass='';
+  if(!available.some(([i])=>i===admissionClass))admissionClass='';
+  if(root.hidden){
+    root.innerHTML='';
+    const host=$('#admissionChoices');
+    host.innerHTML=row(select('Class','admissionClass',[['','All classes'],...available],admissionClass,false));
+    window.inAdmissionClass=id=>!admissionClass||inClass(data.students?.[id]||{},admissionClass);
+    host.onchange=e=>{admissionClass=e.target.value;window.filterSubmissions?.()};
+    window.filterSubmissions?.();
+    return;
+  }
+  if(!available.some(([i])=>i===cid))cid=available[0]?.[0]||'';
+  if(studentClass!=='-'&&!available.some(([i])=>i===studentClass))studentClass='';
 
-  const tips={Classes:'Admission grades appear automatically. Select a class to see its students. Use New class for a separate course.',Fees:'Totals cover all students. Search filters the student and receipt lists below.',Gradebook:'Create an exam, enter the marks and save. Blank marks stay ungraded.',Timetable:'Pick a class to see its weekly sessions. Overlapping rooms or teachers are blocked.'};
+  const tips={Classes:'Admission grades appear automatically. Select a class to see its students. Only classes with active students appear here.',Fees:'Totals cover the selected class. Search filters the student and receipt lists below.',Gradebook:'Create an exam, enter the marks and save. Blank marks stay ungraded.',Timetable:'New timetables start inactive. Make active replaces the current weekly schedule and keeps the previous one. Teacher and classroom clashes are checked on activation.'};
   root.innerHTML=panel(current&&tab==='Students'?'Student profile':tab,(tips[tab]?'<p class="tip">'+tips[tab]+'</p>':'')+(usesLookup()?findBar():'')+'<div id="picked">'+bodyMarkup()+'</div>'+(tab==='Certificates'?'<a href="portal.html" target="_blank" rel="noopener">Check another certificate</a>':''));
 
 }
@@ -253,6 +272,24 @@ async function refresh(){
   const retain=focused===document.activeElement&&['studentSearch','query','lookup'].includes(search);
   const caret=retain?focused.selectionStart:0;
   data=next;render();
+  if(pending){
+    pending=false;
+    const code=pendingAttendance();
+    if(code&&tabs[role].includes('Attendance')){
+      const hit=identify(code,students().filter(([,s])=>s.status==='active'));
+      const groups=hit?classes().filter(([i])=>inClass(hit[1],i)):[];
+      if(!groups.length){modal('Attendance','<p>No active class found for this ID.</p>');return}
+      const [id,student]=hit;
+      cid=groups[0][0];day=today();tab='Attendance';lookup=id;render();
+      confirmEntry(student,groups,async d=>{
+        cid=d.group;day=d.when;
+        const old=data.attendance?.[cid]?.[day]?.[id]?.status;
+        if(old&&old!=='present'&&!confirm('Change '+old+' to present?'))throw Error('No change made.');
+        const result=await save('attendance',{classId:cid,date:day,marks:{[id]:'present'},scan:true,replace:old||''});
+        showAdminToast(result.already?'Already present':student.name+' • Present');
+      });
+    }
+  }
   if(retain){
     const el=root.querySelector('[name="'+search+'"]');
     el?.focus({preventScroll:true});el?.setSelectionRange(caret,caret);
@@ -269,8 +306,10 @@ const mark=marks=>save('attendance',{classId:cid,date:day,marks});
 root.onchange=e=>{
   const {name,value}=e.target;
   if(name==='studentClass')studentClass=value;
+  else if(name==='chosenPlan')plans.set(cid,value);
   else if(name==='date'){if(!value||value>today())return render();day=value}
   else if(name==='classId')cid=value;
+  else if(name==='feeClass')feeClass=value;
   else if(name==='filter')filter=value;
   else return;
   render();
@@ -297,25 +336,30 @@ async function action(a,id){
       },'Preview IDs');break;
     case 'schedule':{
       const cls=id?s.classId:cid;
-      await timetableFile(className(cls),slotsFor(cls),id?s.name:'');break;
+      const plan=id?activePlan(cls):chosenPlan(cls);
+      await timetableFile(className(cls)+' • '+planName(cls,plan),slotsFor(cls,plan),id?s.name:'');break;
     }
     case 'logout':handleLogout();break;
     case 'profile':profile(id,s);break;
     case 'progress':progress(id,s);break;
     case 'groupIds':await ids(visible(),className(cid));break;
     case 'ids':await ids(students().filter(([,x])=>inClass(x,studentClass)&&x.status==='active'),className(studentClass));break;
-    case 'deleteClass':{
-      if(!admin||!c||id!==cid||c.autoGroup)break;
-      if(confirm('Permanently delete “'+className(cid)+'”? Only empty classes can be deleted. No student records will be removed.'))await save(a,{classId:id});
+    case 'editClass':{
+      modal('Edit class',field('Class name','name',c.name||c.className)+row(field('Teacher','teacherName',c.teacherName,'text',''),field('Classroom (optional)','roomNumber',c.roomNumber,'text','')),d=>save('class',{...d,classId:cid}));break;
+    }
+    case 'newPlan':case 'renamePlan':{
+      const plan=chosenPlan(cid);
+      modal(a==='newPlan'?'New timetable':'Rename timetable',field('Name','title',a==='newPlan'?'':planName(cid,plan),'text','required maxlength="65" placeholder="Term 2 • 2027"'),async d=>{
+        const result=await save(a,{...d,classId:cid,plan});plans.set(cid,result.plan);
+      });break;
+    }
+    case 'activatePlan':{
+      if(confirm('Switch to '+planName(cid,chosenPlan(cid))+'? The previous timetable will remain available.'))await save(a,{classId:cid,plan:chosenPlan(cid)});
       break;
     }
-    case 'newClass':case 'editClass':{
-      const x=a==='editClass'?c:null;
-      modal(x?'Edit class':'New class',field('Class name','name',x?.name||x?.className)+row(field('Teacher','teacherName',x?.teacherName),field('Classroom (optional)','roomNumber',x?.roomNumber,'text','placeholder="e.g. Hall A or Lab 2"')),d=>save('class',{...d,classId:x?cid:''}));break;
-    }
     case 'material':modal('Study material',field('Title','title')+field('HTTPS link','link','','url'),d=>save(a,{...d,classId:cid}));break;
-    case 'slot':sessionForm(cid,className(cid),c,save);break;
-    case 'editSlot':sessionForm(cid,className(cid),c,save,slotsFor(cid).find(t=>t.id===id));break;
+    case 'slot':sessionForm(cid,className(cid),c,(a,d)=>save(a,{...d,plan:chosenPlan(cid)}));break;
+    case 'editSlot':sessionForm(cid,className(cid),c,(a,d)=>save(a,{...d,plan:chosenPlan(cid)}),slotsFor(cid).find(t=>t.id===id));break;
     case 'removeMaterial':case 'deleteSlot':case 'deleteExam':case 'revoke':
       if(confirm(a==='revoke'?'Revoke this certificate?':'Remove this record?'))await save(a,{id,classId:cid});break;
     case 'all':{
@@ -349,7 +393,12 @@ async function action(a,id){
     }
     case 'receipt':case 'thermal':await receipt(id,{...data.fees[id],className:data.fees[id].className||className(data.fees[id].classId)},a==='thermal');break;
     case 'exam':exam(id);break;
-    case 'issue':{const result=await save(a,{classId:cid,id});await certificate(result.id,result.record);break}
+    case 'issue':case 'customCert':{
+      const edit=a==='customCert';
+      const source=edit?data.certificates[id]:{design:c.awardStyle,studentName:s.name,className:className(cid),grade:grade(results(id)),issueDate:today()};
+      await designer(source,edit,async fields=>save(edit?'editCertificate':'issue',{...fields,classId:cid,id}));
+      break;
+    }
     case 'copyVerify':{
       const url=new URL('portal.html',location.href);url.searchParams.set('verify',id);
       try{await navigator.clipboard.writeText(url.href);showAdminToast('Verification link copied');}
@@ -364,7 +413,7 @@ $('#legacy').addEventListener('click',e=>{
  const b=e.target.closest('[data-student]');if(b)action('manage',b.dataset.student);
 });
 dialog.addEventListener('click',e=>{
- const b=e.target.closest('[data-act]');if(b&&['receipt','thermal','certificate'].includes(b.dataset.act))action(b.dataset.act,b.dataset.id).catch(error);
+ const b=e.target.closest('[data-act]');if(b&&['receipt','thermal','certificate','customCert','copyVerify'].includes(b.dataset.act))action(b.dataset.act,b.dataset.id).catch(error);
 });
 for(const host of [root,$('#tabs')])host.onclick=async e=>{
   const b=e.target.closest('[data-act]');if(!b||b.disabled)return;

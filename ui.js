@@ -1,5 +1,5 @@
 import {exportExcel} from './excel.js?v=spark5';
-import {numberFor} from './paper.js?v=spark5';
+import {numberFor} from './paper.js?v=17';
 export const $=s=>document.querySelector(s), root=$('#workspace');
 export const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 export const entries=o=>Object.entries(o||{}), values=o=>Object.values(o||{});
@@ -82,4 +82,4 @@ export function load(name,url){
   });
 }
 export const receiptRows=fees=>table(['Receipt no.','Date','Student','Student ID','Mode','Paid','Balance','Print'],entries(fees).sort((a,b)=>b[1].date.localeCompare(a[1].date)||(b[1].createdAt||0)-(a[1].createdAt||0)).map(([i,x])=>[esc(numberFor(i,x)),esc(x.date),esc(x.studentName),esc(x.studentId),esc(x.paymentMode),cash(x.amountPaid),cash(x.balanceAfter),row(button('A4','receipt',i),button('80 mm','thermal',i))]),'Receipts');
-export const certificateRows=(certs,admin=false)=>table(['Student','Class','Issued','Grade','Status','Actions'],entries(certs).map(([i,x])=>[esc(x.studentName),esc(x.className),esc(x.issueDate),esc(x.grade),badge(x.isValid?'Valid':'Revoked'),x.isValid?row(button('Print','certificate',i),'<a target="_blank" rel="noopener" href="portal.html?verify='+encodeURIComponent(i)+'">Verify</a>',button('Copy link','copyVerify',i),admin?button('Revoke','revoke',i):''):'—']),'Certificates');
+export const certificateRows=(certs,admin=false)=>table(['Student','Class','Issued','Grade','Status','Actions'],entries(certs).map(([i,x])=>[esc(x.studentName),esc(x.className),esc(x.issueDate),esc(x.grade),badge(x.isValid?'Valid':'Revoked'),x.isValid?row(button('Print','certificate',i),'<a target="_blank" rel="noopener" href="portal.html?verify='+encodeURIComponent(i)+'">Verify</a>',button('Copy link','copyVerify',i),admin?button('Customize','customCert',i):'',admin?button('Revoke','revoke',i):''):'—']),'Certificates');

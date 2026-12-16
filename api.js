@@ -81,7 +81,38 @@ function view(r){
     if(s?.timestamp)r.audit_logs['form-'+id]={action:'create',targetType:'student',targetId:id,details:'Admission record',performedBy:'public-form',timestamp:Date.parse(s.timestamp)||0};
   }
   return {...pick(r,names.filter(k=>k!=='submissions').join(' ')),students:roster(r)}}
-function verify(c){return c?.isValid===true?pick(c,'studentName className issueDate grade verificationCode isValid'):{isValid:false}}
+function activePlan(c){return c?.activePlan||'main'}
+function updateDays(r,cid){
+ const c=r.classes[cid],rows=Object.values(r.timetables).filter(x=>x.classId===cid&&(x.plan||'main')===activePlan(c));
+ Object.assign(c,{scheduleDays:[...new Set(rows.map(t=>t.day))],startTime:rows.map(t=>t.startTime).sort()[0]||'',endTime:rows.map(t=>t.endTime).sort().at(-1)||''});
+}
+function clash(r,slot){
+ const norm=v=>String(v||'').trim().replace(/\s+/g,' ').toLowerCase();
+ for(const t of Object.values(r.timetables)){
+   if(t===slot||t.day!==slot.day||slot.startTime>=t.endTime||slot.endTime<=t.startTime)continue;
+   const same=t.classId===slot.classId;
+   if((t.plan||'main')!==(same?(slot.plan||"main"):activePlan(r.classes[t.classId])))continue;
+   if(!same&&(slot.plan||"main")!==activePlan(r.classes[slot.classId]))continue;
+   const reason=same?'Class':slot.room&&norm(slot.room)===norm(t.room)?'Room':norm(slot.teacherName)===norm(t.teacherName)?'Teacher':'';
+   check(!reason,t.day+' • '+reason+' already booked '+t.startTime+' – '+t.endTime+'. No sessions saved.');
+ }
+}
+function customize(record,d){
+ const a=d.design;
+ if(!a)return;
+ const fields={};
+ for(const k of ['academy','title','intro','message','signer','position','signature','roleLabel','subtitle','seal','gradeLabel','dateLabel']){
+  fields[k]=str(a[k]??'',k==='message'?220:100,!['academy','title'].includes(k));
+ }
+ fields.color=/^#[0-9a-f]{6}$/i.test(a.color)?a.color:'#10365a';
+ fields.accent=/^#[0-9a-f]{6}$/i.test(a.accent)?a.accent:'#b58232';
+ if(a.logo){
+  check(/^data:image\/(jpeg|png);base64,[a-zA-Z0-9+/]+=*$/.test(a.logo)&&a.logo.length<=100000,'Invalid logo.');
+  fields.logo=a.logo;
+ }
+ Object.assign(record,{studentName:str(d.studentName,180),className:str(d.className,150),grade:str(d.grade,24),issueDate:date(d.issueDate),design:fields,academy:fields.academy,title:fields.title});
+}
+function verify(c){return c?.isValid===true?pick(c,'academy title studentName className issueDate grade verificationCode isValid'):{isValid:false}}
 async function mutate(r,action,d,user,nonce=crypto.randomUUID()){
   const uid=user.uid;
   const timestamp=Date.now(),by=uid||'public-form';
@@ -159,7 +190,7 @@ async function mutate(r,action,d,user,nonce=crypto.randomUUID()){
       check(!n||!r.gradeGroups[n]||r.gradeGroups[n]===cid,'This grade already exists. Select it and choose Edit class.');
       check(!previous||!n||previous===n,'Keep the original grade number. Create a separate class for another grade.');
       const i=cid||nonce;
-      (r.classes??={})[i]={...c,...(previous||n?{admissionGrade:previous||n}:{}),name:str(d.name),teacherName:str(d.teacherName),roomNumber:str(d.roomNumber??'',120,true),scheduleDays:c?.scheduleDays||[],startTime:c?.startTime||'',endTime:c?.endTime||''};
+      (r.classes??={})[i]={...c,...(previous||n?{admissionGrade:previous||n}:{}),name:str(d.name),teacherName:str(d.teacherName??"",120,true),roomNumber:str(d.roomNumber??'',120,true),scheduleDays:c?.scheduleDays||[],startTime:c?.startTime||'',endTime:c?.endTime||''};
       delete r.classes[i].autoGroup;
       logAudit(c?'edit':'create','class',i,d.name);return {classId:i};
     }
@@ -169,6 +200,24 @@ async function mutate(r,action,d,user,nonce=crypto.randomUUID()){
       else {check(c.studyMaterials?.[key(id)]);delete c.studyMaterials[id]}
       logAudit(action,'class',cid,id||nonce);break;
     }
+    case 'newPlan':case 'activatePlan':case 'renamePlan':{
+      check(c);
+      const plan=action==='newPlan'?nonce:key(d.plan);
+      const plans=c.plans??={};
+      check(action==='newPlan'||plan==='main'||plans[plan]);
+      if(action==='activatePlan'){
+        const rows=Object.values(r.timetables).filter(t=>t.classId===cid&&(t.plan||'main')===plan);
+        check(rows.length,'Add a session before activating this timetable.');
+        c.activePlan=plan;
+        for(const t of rows)clash(r,t);
+        updateDays(r,cid);
+      }else{
+        const title=str(d.title,65);
+        check(!Object.entries({main:'Weekly timetable',...plans}).some(([k,v])=>k!==plan&&v.toLowerCase()===title.toLowerCase()),'Choose a different timetable name.');
+        plans[plan]=title;
+      }
+      logAudit(action,'timetable',plan,cid+' • '+(plans[plan]||'Weekly timetable'));return {plan};
+    }
     case 'slot':case 'deleteSlot':{
       check(c);
       const slots=r.timetables??={};
@@ -176,24 +225,22 @@ async function mutate(r,action,d,user,nonce=crypto.randomUUID()){
       else{
         const batch=d.sessions??[d];
         check(Array.isArray(batch)&&batch.length&&batch.length<=7,'Choose one to seven days.');
+        const previousPlan=id?(slots[id]?.plan||'main'):null;
         if(id){check(slots[id]?.classId===cid&&batch.length===1,'Session no longer available');delete slots[id]}
-        const norm=v=>String(v).toLowerCase().replace(/\s+/g,' ').trim();
+        const plan=key(d.plan||previousPlan||activePlan(c));
+        check(plan==='main'||c.plans?.[plan],'Timetable unavailable');
         const seen=new Set();
         for(const [j,item] of batch.entries()){
           const {day,startTime,endTime}=item,teacherName=str(item.teacherName),room=str(item.room??'',120,true);
           check(['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].includes(day)&&!seen.has(day),'Select each day once.');
           seen.add(day);
           check([startTime,endTime].every(t=>typeof t==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t))&&startTime<endTime,day+' • End time must be later than start time.');
-          for(const t of Object.values(slots)){
-            if(t.day!==day||startTime>=t.endTime||endTime<=t.startTime)continue;
-            const conflict=t.classId===cid?'Class':room&&norm(t.room)===norm(room)?'Room':norm(t.teacherName)===norm(teacherName)?'Teacher':'';
-            check(!conflict,day+' • '+conflict+' already booked '+t.startTime+' – '+t.endTime+'. No sessions saved.');
-          }
-          slots[id||(j?nonce+'-'+j:nonce)]={classId:cid,teacherName,room,day,startTime,endTime};
+          const slot={classId:cid,plan,teacherName,room,day,startTime,endTime,subject:str(item.subject??'',80,true)};
+          clash(r,slot);
+          slots[id||(j?nonce+'-'+j:nonce)]=slot;
         }
       }
-      const rows=Object.values(slots).filter(t=>t.classId===cid);
-      Object.assign(c,{scheduleDays:[...new Set(rows.map(t=>t.day))],startTime:rows.map(t=>t.startTime).sort()[0]||'',endTime:rows.map(t=>t.endTime).sort().at(-1)||''});
+      updateDays(r,cid);
       logAudit(action,'timetable',id||nonce,cid+' • '+(d.sessions?.map(x=>x.day).join(', ')||d.day||'removed'));break;
     }
     case 'attendance':{
@@ -202,6 +249,10 @@ async function mutate(r,action,d,user,nonce=crypto.randomUUID()){
       check(Object.keys(d.marks).length);
       for(const [i,status] of Object.entries(d.marks)){
         check(active(student(r,i))&&['present','absent','late'].includes(status),'Check class membership');
+        if(d.scan&&row[i]?.status){
+          if(row[i].status==='present')return {already:true};
+          check(!['late','absent'].includes(row[i].status)||d.replace===row[i].status,'Already marked '+row[i].status+'. Review this student manually.');
+        }
         row[i]={status,timestamp,markedBy:uid};
       }
       logAudit('mark','attendance',cid,d.date+' • '+Object.keys(d.marks).length);break;
@@ -260,8 +311,17 @@ async function mutate(r,action,d,user,nonce=crypto.randomUUID()){
       const certs=r.certificates??={};
       check(!Object.values(certs).some(x=>x.isValid&&x.studentId===id&&x.classId===cid),'Valid certificate already issued');
       const record={studentId:id,studentName:s.name,classId:cid,className:c.name||c.className,issueDate:today(),grade:g,verificationCode:nonce,isValid:true};
+      customize(record,d);
+      if(d.reuse&&record.design)c.awardStyle=record.design;
       certs[nonce]=record;
       logAudit('create','certificate',nonce,id);return {id:nonce,record};
+    }
+    case 'editCertificate':{
+      const record=r.certificates[key(id)];
+      check(record?.isValid&&d.design,'Certificate unavailable');
+      customize(record,d);
+      if(d.reuse&&record.design&&r.classes[record.classId])r.classes[record.classId].awardStyle=record.design;
+      logAudit('edit','certificate',id,record.studentName+' • '+record.className);return {id,record};
     }
     case 'revoke':
       check(r.certificates?.[key(id)]?.isValid);

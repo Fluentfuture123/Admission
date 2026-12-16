@@ -161,21 +161,12 @@ function formatGrade(g) {
 /* ============================================================ */
 /*  SEARCH / FILTER                                             */
 /* ============================================================ */
-function filterSubmissions() {
-  const query = document.getElementById("searchInput").value.trim().toLowerCase();
-  if (!query) {
-    renderSubmissions();
-    return;
-  }
-  const subs = getSubmissions();
-  const filtered = subs.filter(s => {
-    const name = (s.name || "").toLowerCase();
-    const admission = (s.admissionNumber || "").toLowerCase();
-    return name.includes(query) || admission.includes(query);
-  });
-  renderSubmissions(filtered);
+function admissionMatches(s){
+ const query=document.getElementById('searchInput')?.value.trim().toLowerCase()||'';
+ return (!window.inAdmissionClass||window.inAdmissionClass(s.cloudKey||s.admissionNumber))&&
+  (!query||[s.name,s.admissionNumber].some(x=>String(x||'').toLowerCase().includes(query)));
 }
-
+function filterSubmissions(){renderSubmissions()}
 function clearSearch() {
   const input = document.getElementById("searchInput");
   if (input) {
@@ -190,7 +181,8 @@ function clearSearch() {
 function renderSubmissions(filteredSubs = null) {
   const allSubs = getSubmissions();
   const activeSubs = allSubs.filter(s => s.status !== "Deleted");
-  const subs = filteredSubs != null ? filteredSubs.filter(s => s.status !== "Deleted") : activeSubs;
+  const subs = activeSubs.filter(admissionMatches);
+  if(subs.length!==activeSubs.length)filteredSubs=subs;
 
   const list = document.getElementById("submissionsList");
   const totalCountEl = document.getElementById("totalCount");
@@ -579,11 +571,11 @@ function timestampToExcelDate(ts) {
 }
 
 async function exportAdmissions(){
- const subs=getSubmissions().filter(s=>s.status!=='Deleted');
+ const subs=getSubmissions().filter(s=>s.status!=='Deleted'&&admissionMatches(s));
  if(!subs.length)return alert('No admissions to export.');
  const {exportExcel}=await import('./excel.js?v=spark3');
  exportExcel('Admissions',['No','Admission No','Student Name','Age','Date of Birth','Gender','Email','Phone','School','Grade','Subjects','Address','Comments','Submitted'],
-   subs.map((s,i)=>[i+1,s.admissionNumber,s.name,s.age,formatDOB(s.dob),s.gender,s.email,String(s.phone||''),s.school,formatGrade(s.grade),getSubjectsValue(s),s.address,s.message,formatTimestamp(s.timestamp)]),'All current applications');
+   subs.map((s,i)=>[i+1,s.admissionNumber,s.name,s.age,formatDOB(s.dob),s.gender,s.email,String(s.phone||''),s.school,formatGrade(s.grade),getSubjectsValue(s),s.address,s.message,formatTimestamp(s.timestamp)]),'Selected applications');
 }
 
 function buildA4HTML(s) {
@@ -882,7 +874,11 @@ function setupCloudSync() {
 function subsKey(id){return getSubmissions().find(s=>s.admissionNumber===id)?.cloudKey || id}
 function initAuthGuard(){
  firebase.auth().onAuthStateChanged(user=>{
-  if(!user){location.replace('Naz235.html');return}
+  if(!user){
+    const id=new URLSearchParams(location.hash.slice(1)).get('attend');
+    if(id&&id.length<=128)try{sessionStorage.setItem('ff-attendance',JSON.stringify({id,until:Date.now()+600000}))}catch{}
+    location.replace('Naz235.html');return
+   }
   const denied=()=>{document.body.textContent="No staff role assigned. Contact the administrator."; firebase.auth().signOut()};
   db.ref('admin_uid').on('value',snap=>{
    const role=snap.val()===user.uid?'admin':null;
