@@ -1,4 +1,4 @@
-import {esc,cash,load,dialog} from './ui.js?v=spark3';
+import {esc,cash,load,dialog} from './ui.js?v=spark4';
 const qr=value=>`<div class="qr" data-code="${esc(value)}"></div>`;
 const brand='<strong class="brand">Fluent Future Academy</strong>';
 async function print(html,type){
@@ -33,9 +33,9 @@ export function certificate(id,x){
   const url=new URL('portal.html',location.href);url.searchParams.set('verify',id);
   return print(`<article class="award fit">${brand}<h1>Certificate of Completion</h1><p>This certifies that</p><h2>${esc(x.studentName)}</h2><p>has successfully completed <b>${esc(x.className)}</b> with grade <b>${esc(x.grade)}</b>.</p><div>${qr(url.href)}<small>Scan to verify · ${esc(x.issueDate)}<br>${esc(x.verificationCode)}</small></div></article>`,'certificate');
 }
-import {drawQR} from './qr.js?v=spark3';
-import {photoPage,preview} from './files.js?v=spark3';
-import {assets,payment,numberFor,attendanceCode,identity,ordered,schedule} from './paper.js?v=spark3';
+import {drawQR} from './qr.js?v=spark4';
+import {photoPage,preview} from './files.js?v=spark4';
+import {assets,payment,numberFor,attendanceCode,identity,ordered,schedule} from './paper.js?v=spark4';
 export async function receipt(id,x,small=false){
   const no=numberFor(id,x);
   preview('Receipt '+no,'Receipt-'+no,[photoPage(payment(id,x,small,await assets()))],small?'Choose 80 mm roll paper.':'A4 • Keep this copy for your records.');

@@ -1,4 +1,4 @@
-import {modal,dialog,button,row,error,esc} from './ui.js?v=spark3';
+import {modal,dialog,button,row,error,esc} from './ui.js?v=spark4';
 export function download(blob,name){
   const a=document.createElement('a');
   a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();

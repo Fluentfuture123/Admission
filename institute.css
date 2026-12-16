@@ -170,3 +170,55 @@ dialog.ff .modal-footer{display:flex;gap:10px;flex-wrap:wrap}
 .ff .data .scroll td.tools:has(.row:empty){display:none}
 .ff .studentLabel small{font-weight:500}
 @media(min-width:901px){.ff .data .scroll td.tools:has(.row:empty){display:table-cell}}
+
+/* Academy form controls */
+button.ffChoice.edit-input,.ff button.ffChoice.edit-input{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  min-height:47px;text-align:left;width:100%;cursor:pointer;
+  background:linear-gradient(125deg,#fff,#f4faff);border:1.5px solid #cdddea;
+  color:#193856;font:600 15px/1.4 Inter,system-ui,sans-serif;
+  padding:11px 14px;border-radius:12px;box-shadow:0 2px 5px #183c6105;
+}
+button.ffChoice::after{
+  content:'';width:8px;height:8px;flex:none;border:solid #287b41;
+  border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);
+}
+button.ffChoice.edit-input:is(:focus-visible,[aria-expanded=true]){
+  outline:3px solid #2196f324;border-color:#1976d2;background:#fff;
+}
+button.ffChoice[aria-expanded=true]::after{transform:translateY(2px) rotate(225deg)}
+.ffPicker{
+  margin:0;position:fixed;inset:auto;overflow:auto;overscroll-behavior:contain;
+  max-width:calc(100vw - 24px);max-height:80vh;max-height:80dvh;
+  border:1px solid #dbeaf4;border-radius:18px;color:#173451;background:#fff;
+  padding:8px;box-shadow:0 14px 52px #0e406337,0 3px 10px #0e406311;
+  font:500 14px/1.4 Inter,system-ui,sans-serif;
+}
+.ffPicker::backdrop{background:rgba(17,49,80,.12)}
+.ffPicker button,.ffPicker input{font:inherit;color:inherit;border-radius:10px;min-height:42px;padding:7px;border:0;background:#fff;cursor:pointer}
+.ffPicker button:hover:not(:disabled){background:#edf6ff;color:#1565c0}
+.ffPicker :is(button,input):focus-visible{outline:2px solid #1976d2;outline-offset:-2px}
+.ffPicker button:disabled{opacity:.3;cursor:default}
+.ffPicker .pickHead,.ffPicker .dateBar{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.ffPicker .pickHead{padding-left:11px;background:linear-gradient(115deg,#eff7ff,#edfbf1);color:#164c84;border-radius:12px;margin-bottom:5px}
+.ffPicker .pickHead button{font-size:22px;min-width:42px;background:transparent}
+.ffPicker .choices,.ffPicker .timeList{max-height:min(320px,46vh);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#9dc9ec #f7fbff}
+.ffPicker .pickItem{width:100%;display:flex;align-items:center;text-align:left;justify-content:space-between;padding:10px 13px;gap:8px;min-height:45px;overflow-wrap:anywhere}
+.ffPicker .pickItem[aria-selected=true]{background:#eaf8ed;color:#236d36;font-weight:700}
+.ffPicker .pickItem[aria-selected=true]::after{content:'✓';font-weight:800}
+.ffPicker .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.ffPicker .days small{text-align:center;font-weight:700;color:#577189;padding:7px 0}
+.ffPicker .days button{min-height:38px;padding:0}
+.ffPicker .dateBar button{min-width:40px;color:#1565c0;background:#f0f7ff;font-weight:700}
+.ffPicker .dateBar{margin:6px 0}
+.ffPicker .dateBar input{width:76px;font-size:16px;background:#f2f7fb}
+.ffPicker .clock{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center}
+.ffPicker .timeList button{width:100%;display:block}
+.ffPicker .timeList{margin:6px 0;max-height:210px}
+.ffPicker button.chosen,.ffPicker button.chosen:hover:not(:disabled){background:linear-gradient(130deg,#1976d2,#1565c0);color:white;font-weight:700}
+.ffPicker .applyTime{width:100%;background:#2e7d32}
+@media(max-width:620px){
+  button.ffChoice.edit-input,.ff button.ffChoice.edit-input{font-size:16px}
+  .ffPicker .pickItem{min-height:47px;font-size:15px}
+  .ffPicker .clock button{min-height:46px}
+}

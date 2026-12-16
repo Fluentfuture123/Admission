@@ -42,10 +42,21 @@ function page(width=210,height=297,scale=8){
   function qr(value,x,y,w){
     ctx.save();ctx.scale(1/scale,1/scale);drawQR(ctx,value,Math.round(x*scale),Math.round(y*scale),Math.round(w*scale));ctx.restore();
   }
-  function mark(img,x,y,w,ink=false){
+  function mark(img,x,y,w,ink=false,rounded=false){
     if(img){
       const ratio=w/Math.max(img.width,img.height),a=img.width*ratio,b=img.height*ratio;
-      ctx.drawImage(img,x+(w-a)/2,y+(w-b)/2,a,b);
+      const left=x+(w-a)/2,top=y+(w-b)/2;
+      ctx.save();
+      if(rounded){
+        const r=Math.min(a,b)*.23;
+        ctx.beginPath();ctx.moveTo(left+r,top);
+        ctx.arcTo(left+a,top,left+a,top+b,r);
+        ctx.arcTo(left+a,top+b,left,top+b,r);
+        ctx.arcTo(left,top+b,left,top,r);
+        ctx.arcTo(left,top,left+a,top,r);
+        ctx.closePath();ctx.clip();
+      }
+      ctx.drawImage(img,left,top,a,b);ctx.restore();
     }else{
       box(x,y,w,w,ink?'black':blue,w/4);
       text('FF',x+w/2,y+w/2,w*.8,w*.46,'white',800,'center');
@@ -123,7 +134,7 @@ export async function identity(students,cls,img){
     for(const l of [x,b]){
       ctx.strokeStyle='#8195a6';ctx.lineWidth=.14;ctx.strokeRect(l,y,w,h);
       box(l+.2,y+.2,w-.4,13.6,soft);
-      mark(img,l+2.5,y+2,10);
+      mark(img,l+2.5,y+2,10,false,true);
       text('Fluent Future',l+15,y+5.2,36,4.2,navy,800);
       text('A C A D E M Y',l+15,y+10.1,36,2.65,blue,700);
       box(l+.2,y+13.8,w-.4,.65,green);

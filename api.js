@@ -32,10 +32,39 @@ function person(d){
   for(const k of ['name','age','dob','gender','email','phone'])str(data[k],180);
   return data;
 }
+// Derive grade groups without migrating admissions or changing a manual assignment.
+function gradeNumber(value){
+ const m=String(value??'').trim().match(/^(?:(?:grade|class|std|standard)\s*[-.:]?\s*)?0*([1-9]|1[0-3])(?:st|nd|rd|th)?$/i);
+ return m?Number(m[1]):0;
+}
+function attachGrades(r){
+ r.classes=Object.fromEntries(Object.entries(r.classes||{}).filter(([,v])=>v&&typeof v==='object'));
+ const groups=r.gradeGroups={};
+ for(const [id,c] of Object.entries(r.classes).sort(([a],[b])=>a.localeCompare(b))){
+   const n=gradeNumber(c.admissionGrade)||gradeNumber(c.name)||gradeNumber(c.className);
+   if(n&&(!groups[n]||id==='grade_'+n))groups[n]=id;
+ }
+ for(const id of new Set([...Object.keys(r.submissions),...Object.keys(r.students)])){
+   const a=r.submissions[id],s=r.students[id];
+   if(a?.status==='Deleted'||(!a&&!s))continue;
+   const n=gradeNumber(a?.grade)||gradeNumber(s?.grade);
+   if(!n||groups[n])continue;
+   let k='grade_'+n;
+   while(Object.hasOwn(r.classes,k))k+='_';
+   groups[n]=k;
+   r.classes[k]={name:'Class '+n,admissionGrade:n,teacherName:'',roomNumber:''};
+ }
+ return r;
+}
 function student(r,id){
   const a=r.submissions?.[key(id)],s=r.students?.[id];
   if(a?.status==='Deleted'||(!a&&!s))return;
-  return {classId:'',totalFee:0,paidFee:0,status:'active',...pick(a||{},'name phone grade admissionNumber'),...s};
+  const n=gradeNumber(a?.grade)||gradeNumber(s?.grade);
+  const assigned=String(s?.classId||a?.classId||'');
+  const gradeClass=r.gradeGroups[n]||'';
+  const manual=assigned&&r.classes[assigned]?assigned:'';
+  return {totalFee:0,paidFee:0,status:'active',...pick(a||{},'name phone grade admissionNumber'),...s,
+    classId:manual||gradeClass||assigned,gradeClass,manualClass:manual};
 }
 function roster(r){
   const rows={};
@@ -63,10 +92,11 @@ async function mutate(r,action,d,user,nonce=crypto.randomUUID()){
   }
   const id=d.id===undefined?undefined:key(d.id),cid=d.classId?key(d.classId):'';
   const c=cid&&r.classes?.[cid],s=id&&student(r,id);
-  const active=x=>x&&x.status==='active'&&x.classId===cid;
+  const active=x=>x&&x.status==='active'&&(x.classId===cid||x.gradeClass===cid);
   const ensureStudent=i=>{
     const x=student(r,key(i));check(x,'Student unavailable');
-    return (r.students??={})[i]??={...x,photoUrl:'',bloodGroup:'',parentPhone:x.phone||''};
+    const {manualClass,gradeClass,...fields}=x;
+    return (r.students??={})[i]??={...fields,classId:manualClass,photoUrl:'',bloodGroup:'',parentPhone:x.phone||''};
   };
   switch(action){
     case 'edit':{
@@ -100,8 +130,12 @@ async function mutate(r,action,d,user,nonce=crypto.randomUUID()){
     }
     case 'class':{
       check(!cid||c);
+      const n=gradeNumber(d.name);
+      const previous=gradeNumber(c?.admissionGrade)||gradeNumber(c?.name)||gradeNumber(c?.className);
+      check(!n||!r.gradeGroups[n]||r.gradeGroups[n]===cid,'This grade already exists. Select it and choose Edit class.');
+      check(!previous||!n||previous===n,'Keep the original grade number. Create a separate class for another grade.');
       const i=cid||nonce;
-      (r.classes??={})[i]={...c,name:str(d.name),teacherName:str(d.teacherName),roomNumber:str(d.roomNumber),scheduleDays:c?.scheduleDays||[],startTime:c?.startTime||'',endTime:c?.endTime||''};
+      (r.classes??={})[i]={...c,...(previous||n?{admissionGrade:previous||n}:{}),name:str(d.name),teacherName:str(d.teacherName),roomNumber:str(d.roomNumber),scheduleDays:c?.scheduleDays||[],startTime:c?.startTime||'',endTime:c?.endTime||''};
       logAudit(c?'edit':'create','class',i,d.name);return {classId:i};
     }
     case 'material':case 'removeMaterial':{
@@ -204,7 +238,7 @@ async function mutate(r,action,d,user,nonce=crypto.randomUUID()){
 const read=async path=>(await db.ref(path).once('value')).val();
 async function snapshot(){
   const pairs=await Promise.all(names.map(async k=>[k,(await read(k))||{}]));
-  return Object.fromEntries(pairs);
+  return attachGrades(Object.fromEntries(pairs));
 }
 window.academy=async(action,d={})=>{
   const user=firebase.auth().currentUser;
