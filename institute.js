@@ -2,7 +2,7 @@ import {$,root,esc,entries,values,cash,button as btn,badge,field,select,row,pane
 import {numberFor,ordered} from './paper.js?v=spark5';
 import {ids,receipt,certificate,timetableFile,studentQR} from './print.js?v=spark5';
 
-import {sessionForm,photoEditor} from './options.js?v=spark5';
+import {sessionForm,photoEditor} from './options.js?v=spark6';
 
 let lookup='';
 const compact=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/[\s\-_.]+/g,'');
@@ -127,22 +127,22 @@ function profile(id,s){
   const docs=[['identity','ID proof'],['birth','Birth certificate'],['marks','Previous marksheet']];
   modal(s.name+' • '+id,row(select('Class assignment','classId',[['',s.gradeClass?'Use admission grade • '+className(s.gradeClass):'Unassigned'],...classes()],s.manualClass??s.classId,false),select('Status','status',['active','dropped'],s.status))+
     row(field('Parent phone','parentPhone',s.parentPhone||s.phone,'tel'),field('Blood group','bloodGroup',s.bloodGroup,'text','maxlength="12"'))+
-    field('Photo URL (optional)','photoUrl',s.photoUrl,'url','')+'<small>Use Manage → Add ID photo to upload a picture. A new link replaces an uploaded photo.</small>'+'<h3>Document vault</h3><p>Use access-controlled HTTPS links. Clear a field to detach it.</p>'+
-    docs.map(([k,t])=>row(field(t,k,s.documents?.[k],'url',''),link(s.documents?.[k],'Preview'),link(s.documents?.[k],'Download',true))).join(''),
+    field('Photo URL (optional)','photoUrl',s.photoUrl,'url','')+'<small>Use Manage → Add ID photo to upload a picture. A new link replaces an uploaded photo.</small>'+'<h3>Student documents</h3><p>Paste a restricted sharing link from your school drive for each document, then save. Only links are stored here. Clear a link and save to remove it. The original file stays in your drive.</p>'+
+    docs.map(([k,t])=>row(field(t+' link (optional)',k,s.documents?.[k],'url','placeholder="https://…"'),link(s.documents?.[k],'Preview'),link(s.documents?.[k],'Download',true))).join(''),
     d=>save('profile',{...d,id}));
 }
 function classPage(){
   const c=data.classes?.[cid];
-  return row(classes().length?selector():'',primary('New class','newClass'),c?btn('Edit class','editClass'):'')+(c?
+  return row(classes().length?selector():'',primary('New class','newClass'),c?btn('Edit class','editClass'):'',c&&!c.autoGroup?danger('Delete class','deleteClass',cid):'')+(c?
     panel('Students • '+className(cid),row(badge(visible().length+' active'),btn('Attendance','toClass',cid),btn(compact(lookup)?'Print matching IDs':'Print class IDs','groupIds',cid))+
       table(['Student','Status','Actions'],students().filter(([i,s])=>inClass(s,cid)&&matches(i,s)).map(([id,s])=>[who(id,s),badge(s.status),row(primary('Manage','manage',id),btn('ID card','id',id),btn('QR code','qr',id))]),'Class roster'))+
-    panel('Teacher & materials',row(badge(c.teacherName||'Teacher unassigned'),badge('Room '+(c.roomNumber||'—')),esc(values(c.scheduleDays).join(' · ')),primary('Post material','material'))+
+    panel('Teacher & materials',row(badge(c.teacherName||'Teacher unassigned'),c.roomNumber?badge('Classroom • '+c.roomNumber):'',esc(values(c.scheduleDays).join(' · ')),primary('Post material','material'))+
     table(['Date','Study material','Actions'],entries(c.studyMaterials).map(([i,m])=>[esc(m.date),link(m.link,m.title),danger('Remove','removeMaterial',i)]),'Materials')):'');
 }
 function timetable(){
   const slots=slotsFor(cid);
   return heading(primary('Add session','slot'),slots.length?btn('PDF, image & share','schedule','','btn-export'):'')+
-    (slots.length?table(['Day','Time','Class','Teacher','Room','Actions'],slots.map(x=>[badge(x.day),esc(x.startTime+' – '+x.endTime),esc(className(x.classId)),esc(x.teacherName),esc(x.room),row(btn('Edit','editSlot',x.id),danger('Delete','deleteSlot',x.id))]),'Timetable'):'<p class="tip">Add your first session to create the weekly timetable for this class.</p>');
+    (slots.length?table(['Day','Time','Class','Teacher','Classroom','Actions'],slots.map(x=>[badge(x.day),esc(x.startTime+' – '+x.endTime),esc(className(x.classId)),esc(x.teacherName),esc(x.room||'—'),row(btn('Edit','editSlot',x.id),danger('Delete','deleteSlot',x.id))]),'Timetable'):'<p class="tip">Add your first session to create the weekly timetable for this class.</p>');
 }
 function attendance(){
   return '<p class="tip">Each student already has a QR code. Open Students → QR code to download it. Select the class and date here before scanning.</p>'+heading(field('Date','date',day,'date','max="'+today()+'"'),primary(compact(lookup)?'Mark '+visible().length+' matching present':'Mark All Present','all'),btn('Scan QR','scan'),btn('Student QR codes','showQR'))+
@@ -229,17 +229,6 @@ function events(){
   const rows=values(data.audit_logs).sort((a,b)=>b.timestamp-a.timestamp).map(x=>[new Date(x.timestamp).toLocaleString(),x.action,x.targetType,x.targetId,x.details,x.performedBy]);
   return table(['Time','Action','Type','ID','Details','By'],rows.filter(xs=>!query||compact(xs.join(' ')).includes(compact(query))||people.some(i=>compact(xs[3])===i||compact(xs[4]).startsWith(i))).map(xs=>xs.map(esc)),'Audit');
 }
-const help={
- Students:'மாணவர் பெயர் அல்லது ID வைத்து தேடுங்கள். Manage மூலம் வகுப்பு, கட்டணம், வருகை, மதிப்பெண்களைப் பார்க்கலாம். Manage → Add ID photo மூலம் படம் சேர்க்கலாம். QR code அல்லது ID card அழுத்தி PDF அல்லது PNG பெறலாம்.',
- Overview:'மாணவர்கள், வருகை, மாத வசூல் ஆகியவற்றின் சுருக்கம் இங்கே தெரியும்.',
- Classes:'Admission-ல் Grade 5 தேர்வு செய்த மாணவர்கள் Class 5-ல் தானாகத் தெரிவார்கள். தனிப் பாட வகுப்புக்கு மட்டும் New class பயன்படுத்துங்கள்.',
- Attendance:'வகுப்பையும் தேதியையும் தேர்வு செய்யுங்கள். பெயர் அல்லது எண் தேடினால் Mark matching மூலம் தேடலில் வரும் மாணவர்களை மட்டும் பதிவு செய்யலாம். Scan QR அழுத்தி மாணவரின் QR code காட்டினால் Present எனப் பதிவாகும். Absent தேர்வு செய்தால் பெற்றோருக்குச் செய்தி அனுப்பலாம்.',
- Timetable:'Add session → Whole week மூலம் ஏழு நாட்களையும் தேர்வு செய்யலாம். ஒவ்வொரு நாளுக்கும் நேரம், ஆசிரியர் அல்லது அறையை மாற்ற Set a different time என்பதைத் தேர்வு செய்யுங்கள். PDF, image & share அழுத்தி அட்டவணையை அனுப்பலாம்.',
- Fees:'Set fee மூலம் மொத்தக் கட்டணத்தைப் பதிவு செய்யுங்கள். பணம் பெற்ற பிறகு மட்டும் Collect fee அழுத்துங்கள். மீண்டும் ரசீது எடுக்க Receipt register பயன்படுத்துங்கள்.',
- Gradebook:'New exam மூலம் தேர்வைச் சேருங்கள். Enter marks அழுத்தி மதிப்பெண்களைப் பதிவு செய்யுங்கள்.',
- Certificates:'எல்லா தேர்வுகளிலும் மதிப்பெண்கள் பதிவாகி, சராசரி 40% அல்லது அதற்கு மேல் இருந்தால் Issue மூலம் சான்றிதழ் உருவாக்கலாம். Verify அழுத்தினால் அதன் உண்மைத்தன்மையைப் பார்க்கலாம். சான்றிதழில் உள்ள QR-ஐ மொபைல் கேமராவிலும் ஸ்கேன் செய்யலாம்.',
- 'Audit logs':'மாணவர் ID அல்லது செய்த மாற்றத்தைத் தேடுங்கள். Export Excel மூலம் அறிக்கையைப் பெறலாம்.'
-};
 const pages={Overview:summary,Students:directory,Classes:classPage,Timetable:timetable,Attendance:attendance,Fees:fees,Gradebook:academics,Certificates:academics,'Audit logs':logs};
 function render(){
   charts.forEach(x=>x.destroy());charts=[];
@@ -252,8 +241,7 @@ function render(){
   if(tab!=='Students'&&(!cid||!data.classes?.[cid]))cid=classes()[0]?.[0]||'';
 
   const tips={Classes:'Admission grades appear automatically. Select a class to see its students. Use New class for a separate course.',Fees:'Totals cover all students. Search filters the student and receipt lists below.',Gradebook:'Create an exam, enter the marks and save. Blank marks stay ungraded.',Timetable:'Pick a class to see its weekly sessions. Overlapping rooms or teachers are blocked.'};
-  const guide=help[tab]?'<details class="how"><summary>தமிழில் உதவி</summary><p lang="ta">'+help[tab]+'</p></details>':'';
-  root.innerHTML=panel(current&&tab==='Students'?'Student profile':tab,guide+(tips[tab]?'<p class="tip">'+tips[tab]+'</p>':'')+(usesLookup()?findBar():'')+'<div id="picked">'+bodyMarkup()+'</div>'+(tab==='Certificates'?'<a href="portal.html" target="_blank" rel="noopener">Check another certificate</a>':''));
+  root.innerHTML=panel(current&&tab==='Students'?'Student profile':tab,(tips[tab]?'<p class="tip">'+tips[tab]+'</p>':'')+(usesLookup()?findBar():'')+'<div id="picked">'+bodyMarkup()+'</div>'+(tab==='Certificates'?'<a href="portal.html" target="_blank" rel="noopener">Check another certificate</a>':''));
 
 }
 async function refresh(){
@@ -316,9 +304,14 @@ async function action(a,id){
     case 'progress':progress(id,s);break;
     case 'groupIds':await ids(visible(),className(cid));break;
     case 'ids':await ids(students().filter(([,x])=>inClass(x,studentClass)&&x.status==='active'),className(studentClass));break;
+    case 'deleteClass':{
+      if(!admin||!c||id!==cid||c.autoGroup)break;
+      if(confirm('Permanently delete “'+className(cid)+'”? Only empty classes can be deleted. No student records will be removed.'))await save(a,{classId:id});
+      break;
+    }
     case 'newClass':case 'editClass':{
       const x=a==='editClass'?c:null;
-      modal(x?'Edit class':'New class',field('Class name','name',x?.name||x?.className)+row(field('Teacher','teacherName',x?.teacherName),field('Room','roomNumber',x?.roomNumber)),d=>save('class',{...d,classId:x?cid:''}));break;
+      modal(x?'Edit class':'New class',field('Class name','name',x?.name||x?.className)+row(field('Teacher','teacherName',x?.teacherName),field('Classroom (optional)','roomNumber',x?.roomNumber,'text','placeholder="e.g. Hall A or Lab 2"')),d=>save('class',{...d,classId:x?cid:''}));break;
     }
     case 'material':modal('Study material',field('Title','title')+field('HTTPS link','link','','url'),d=>save(a,{...d,classId:cid}));break;
     case 'slot':sessionForm(cid,className(cid),c,save);break;

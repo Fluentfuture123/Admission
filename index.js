@@ -52,6 +52,7 @@ function createParticles() {
 function setupArrowKeyboard() {
   const arrowContainer = document.querySelector(".arrow-container");
   if (!arrowContainer) return;
+  arrowContainer.addEventListener("click", goToAdmission);
 
   arrowContainer.addEventListener("keydown", (e) => {
     if (e.key === "Enter" || e.key === " ") {

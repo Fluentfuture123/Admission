@@ -7,7 +7,7 @@ export function sessionForm(classId,className,cls,save,existing=null){
   const single=!!existing,initial=existing||cls;
   const dayList=days.map(d=>`<label class="dayChoice"><input type="checkbox" name="days" value="${d}" ${d===existing?.day?'checked':''}><span>${d}</span></label>`).join('');
   const preset=Object.keys(sets).map(v=>button(v,'preset',v)).join('');
-  const config=(suffix,x)=>row(field('Teacher','teacherName'+suffix,x.teacherName),field('Room','room'+suffix,x.room??x.roomNumber))+
+  const config=(suffix,x)=>row(field('Teacher','teacherName'+suffix,x.teacherName),field('Classroom (optional)','room'+suffix,x.room??x.roomNumber,'text','placeholder="e.g. Hall A or Lab 2"'))+
     row(field('Starts','startTime'+suffix,x.startTime||'','time'),field('Ends','endTime'+suffix,x.endTime||'','time'));
   const original=initial.startTime&&single?initial:{...initial,startTime:'',endTime:''};
   const controls=single?'<p>Change the day, teacher, room or time for this weekly session.</p>':
@@ -59,6 +59,20 @@ export function crop(ctx,img,zoom=1,x=50,y=50){
   ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);
   ctx.drawImage(img,(w-dw)*x/100,(h-dh)*y/100,dw,dh);
 }
+export async function uploadPortrait(photoData,preset){
+  if(!preset||preset.length>128)throw Error('Enter your unsigned upload preset name.');
+  const body=new FormData();
+  body.append('upload_preset',preset);
+  body.append('file',photoData);
+  const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),45000);
+  try{
+    const res=await fetch('https://api.cloudinary.com/v1_1/cuizwen3/image/upload',{method:'POST',body,signal:abort.signal,credentials:'omit',referrerPolicy:'no-referrer'});
+    if(!res.ok)throw Error('Cloudinary rejected the upload. Check your unsigned preset and image settings.');
+    const result=await res.json();
+    if(!result.secure_url?.startsWith('https://res.cloudinary.com/cuizwen3/image/upload/'))throw Error('Cloudinary returned an unexpected photo link.');
+    return result.secure_url;
+  }finally{clearTimeout(timer)}
+}
 export function photoEditor(id,s,save){
   let photo=null,revision=0,remove=false,busy=false;
   const existing=s.photoData||s.photoUrl;
@@ -67,6 +81,9 @@ export function photoEditor(id,s,save){
     `<div class="photoEditor"><div class="portrait">${existing?`<img referrerpolicy="no-referrer" alt="Current ID photo" src="${esc(existing)}">`:''}<canvas width="276" height="348" hidden></canvas><b ${existing?'hidden':''}>${esc(s.name?.trim().slice(0,1)||'FF')}</b></div>
     <div><label>Choose photo<input type="file" accept="image/jpeg,image/png,image/webp" class="edit-input" name="picture"></label>
     <p>JPG, PNG or WebP up to 10 MB. Only the cropped ID photo is saved.</p>
+    <label class="vary"><input type="checkbox" name="useCloud"> Save cropped photo in Cloudinary</label>
+    <div class="cloudOptions" hidden><p>Cloud • cuizwen3. Anyone with the image link may see this photo. Only upload with permission. Replacing or removing a link does not delete the Cloudinary file.</p>
+    <label>Unsigned upload preset<input class="edit-input" name="presetName" maxlength="128" value="ff_student_ids" autocomplete="off"></label></div>
     <div class="adjust" hidden>${slider('Zoom','zoom',100,260,100)}${slider('Horizontal','shiftX',0,100,50)}${slider('Vertical','shiftY',0,100,50)}</div>
     ${existing?button('Remove photo','removePhoto','','btn-danger'):''}
     <p class="photoStatus" role="status">Without a photo the card uses initials.</p></div></div>`,
@@ -81,10 +98,18 @@ export function photoEditor(id,s,save){
         }
         if(photoData.length>48000)throw Error('Try a smaller image.');
       }
-      await save('photo',{id,photoData});
+      if(photoData&&field.useCloud.checked){
+        const preset=field.presetName.value.trim();
+        status.textContent='Uploading cropped photo…';
+        const cloudUrl=await uploadPortrait(photoData,preset);
+        status.textContent='Upload complete. Saving the link…';
+        try{await save('photo',{id,cloudUrl})}
+        catch{throw Error('Uploaded but not linked. Copy this URL to Photo URL in the student profile or delete the unused photo in Cloudinary: '+cloudUrl)}
+      }else await save('photo',{id,photoData});
     },'Save photo');
   const form=dialog.querySelector('form'),canvas=form.querySelector('canvas'),controls=form.querySelector('.adjust');
   const field=form.elements,old=form.querySelector('img'),initial=form.querySelector('.portrait b'),status=form.querySelector('.photoStatus');
+  field.useCloud.onchange=()=>{form.querySelector('.cloudOptions').hidden=!field.useCloud.checked};
   function draw(){if(photo)crop(canvas.getContext('2d'),photo,+field.zoom.value/100,+field.shiftX.value,+field.shiftY.value)}
   controls.oninput=draw;
   function reset(clear){
@@ -111,5 +136,5 @@ export function photoEditor(id,s,save){
     finally{URL.revokeObjectURL(url);if(ticket===revision)busy=false}
   };
   const clear=form.querySelector('[data-act=removePhoto]');
-  if(clear)clear.onclick=()=>{revision++;busy=false;reset(true);field.picture.value='';status.textContent='Choose Save photo to remove the uploaded photo and its link.'};
+  if(clear)clear.onclick=()=>{revision++;busy=false;reset(true);field.picture.value='';status.textContent='Save to clear the photo from this profile. External files are not deleted.'};
 }

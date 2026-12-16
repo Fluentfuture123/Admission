@@ -52,7 +52,7 @@ function attachGrades(r){
    let k='grade_'+n;
    while(Object.hasOwn(r.classes,k))k+='_';
    groups[n]=k;
-   r.classes[k]={name:'Class '+n,admissionGrade:n,teacherName:'',roomNumber:''};
+   r.classes[k]={autoGroup:true,name:'Class '+n,admissionGrade:n,teacherName:'',roomNumber:''};
  }
  return r;
 }
@@ -119,6 +119,12 @@ async function mutate(r,action,d,user,nonce=crypto.randomUUID()){
       }break;
     case 'photo':{
       const x=ensureStudent(id);
+      if(d.cloudUrl){
+        const url=new URL(link(d.cloudUrl));
+        check(url.origin==='https://res.cloudinary.com'&&url.pathname.startsWith('/cuizwen3/image/upload/')&&!url.username&&!url.password,'Unexpected Cloudinary URL.');
+        delete x.photoData;x.photoUrl=url.href;
+        logAudit('edit','student',id,'Linked Cloudinary ID photo');break;
+      }
       const v=d.photoData;
       check(typeof v==='string'&&v.length<=48000&&(!v||/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(v)),'Choose a valid JPEG photo.');
       if(v)x.photoData=v;else delete x.photoData;
@@ -137,6 +143,15 @@ async function mutate(r,action,d,user,nonce=crypto.randomUUID()){
       Object.assign(x,{classId:cid,status:d.status,bloodGroup:str(d.bloodGroup,12,true),parentPhone,photoUrl:link(d.photoUrl),documents:{...x.documents,...documents}});
       logAudit('edit','student',id,d.status+' • '+(cid||'Unassigned'));break;
     }
+    case 'deleteClass':{
+      check(c&&!c.autoGroup,'Automatic admission groups cannot be deleted.');
+      check(!Object.values(roster(r)).some(x=>x.classId===cid||x.gradeClass===cid),'Move assigned students first. Admission grades with students must stay available.');
+      check(!Object.values(r.timetables).some(t=>t?.classId===cid),'Remove this class’s timetable sessions first.');
+      check(!Object.keys(c.studyMaterials||{}).length,'Remove the study material links first.');
+      check(!r.attendance[cid]&&!r.assessments[cid]&&![...Object.values(r.fees),...Object.values(r.certificates)].some(t=>t?.classId===cid),'This class has saved history. Keep it to preserve attendance, grades, receipts and certificates.');
+      delete r.classes[cid];
+      logAudit('delete','class',cid,c.name||c.className||cid);break;
+    }
     case 'class':{
       check(!cid||c);
       const n=gradeNumber(d.name);
@@ -144,7 +159,8 @@ async function mutate(r,action,d,user,nonce=crypto.randomUUID()){
       check(!n||!r.gradeGroups[n]||r.gradeGroups[n]===cid,'This grade already exists. Select it and choose Edit class.');
       check(!previous||!n||previous===n,'Keep the original grade number. Create a separate class for another grade.');
       const i=cid||nonce;
-      (r.classes??={})[i]={...c,...(previous||n?{admissionGrade:previous||n}:{}),name:str(d.name),teacherName:str(d.teacherName),roomNumber:str(d.roomNumber),scheduleDays:c?.scheduleDays||[],startTime:c?.startTime||'',endTime:c?.endTime||''};
+      (r.classes??={})[i]={...c,...(previous||n?{admissionGrade:previous||n}:{}),name:str(d.name),teacherName:str(d.teacherName),roomNumber:str(d.roomNumber??'',120,true),scheduleDays:c?.scheduleDays||[],startTime:c?.startTime||'',endTime:c?.endTime||''};
+      delete r.classes[i].autoGroup;
       logAudit(c?'edit':'create','class',i,d.name);return {classId:i};
     }
     case 'material':case 'removeMaterial':{
@@ -164,13 +180,13 @@ async function mutate(r,action,d,user,nonce=crypto.randomUUID()){
         const norm=v=>String(v).toLowerCase().replace(/\s+/g,' ').trim();
         const seen=new Set();
         for(const [j,item] of batch.entries()){
-          const {day,startTime,endTime}=item,teacherName=str(item.teacherName),room=str(item.room);
+          const {day,startTime,endTime}=item,teacherName=str(item.teacherName),room=str(item.room??'',120,true);
           check(['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].includes(day)&&!seen.has(day),'Select each day once.');
           seen.add(day);
           check([startTime,endTime].every(t=>typeof t==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t))&&startTime<endTime,day+' • End time must be later than start time.');
           for(const t of Object.values(slots)){
             if(t.day!==day||startTime>=t.endTime||endTime<=t.startTime)continue;
-            const conflict=t.classId===cid?'Class':norm(t.room)===norm(room)?'Room':norm(t.teacherName)===norm(teacherName)?'Teacher':'';
+            const conflict=t.classId===cid?'Class':room&&norm(t.room)===norm(room)?'Room':norm(t.teacherName)===norm(teacherName)?'Teacher':'';
             check(!conflict,day+' • '+conflict+' already booked '+t.startTime+' – '+t.endTime+'. No sessions saved.');
           }
           slots[id||(j?nonce+'-'+j:nonce)]={classId:cid,teacherName,room,day,startTime,endTime};
