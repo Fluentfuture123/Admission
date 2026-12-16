@@ -1,36 +1,66 @@
-import {root,panel,field,row,badge,esc} from './ui.js?v=spark4';
+import {root,panel,field,row,esc} from './ui.js?v=17';
 const supplied=new URLSearchParams(location.search).get('verify')||'';
-root.innerHTML=panel('Verify a certificate',
-  '<p>Scan the QR on a certificate with your phone camera, or paste its verification code or link here.</p>'+
-  '<p class="tip" lang="ta">சான்றிதழில் உள்ள QR-ஐ மொபைல் கேமராவில் ஸ்கேன் செய்து வரும் இணைப்பைத் திறக்கவும். அல்லது QR-க்குக் கீழே உள்ள குறியீட்டை இங்கே உள்ளிடவும். Student ID தேவையில்லை.</p>'+
-  '<form id="lookup">'+row(field('Certificate code or link','verify',supplied,'text','required autocomplete="off" spellcheck="false" autocapitalize="none"'),'<button class="btn-control btn-export">Verify certificate</button>')+'</form>'+
-  '<div id="result" aria-live="polite"></div>');
+const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+const number=/^FFA-\d{4}-(?:[A-F0-9]{4}-){2}[A-F0-9]{4}$/i;
+function course(value){
+ const t=String(value||'').trim(),m=t.match(/^(?:(?:grade|class|std|standard)\s*[-.:]?\s*)?0*([1-9]|1[0-3])(?:st|nd|rd|th)?$/i);
+ return m?'Grade '+m[1]:t;
+}
+function legacyNumber(id){
+ return 'FFA-'+id.replaceAll('-','').toUpperCase().match(/.{8}/g).join('-');
+}
+root.style.maxWidth='790px';root.style.margin='auto';
+root.innerHTML=panel('Certificate verification',
+ '<div id="result" role="status" aria-live="polite"></div>'+
+ '<form id="lookup"><p>Scan a certificate QR or enter its verification number or link.</p>'+
+ row(field('Verification number or link','verify','','text','required autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="1200"'),'<button class="btn-control btn-export">Verify</button>')+'</form>');
 const form=document.getElementById('lookup'),result=document.getElementById('result');
 let request=0;
-async function lookup(){
-  const seq=++request;
-  let code=form.elements.verify.value.trim();
-  try{code=new URL(code).searchParams.get('verify')||''}catch{}
-  code=code.trim().toLowerCase();
-  if(!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(code)){
-    result.innerHTML='<p class="problem">Enter the complete code printed beneath the certificate QR. A student ID or receipt number cannot verify a certificate.</p>';return;
+const message=t=>{result.innerHTML='<p class="tip">'+esc(t)+'</p>'};
+const read=async key=>(await firebase.database().ref('public_certificates/'+key).once('value')).val();
+async function lookup(value){
+ const seq=++request;
+ let code=value.trim();
+ try{code=new URL(code).searchParams.get('verify')||''}catch{}
+ code=code.trim().toUpperCase();
+ if(/^FFA-(?:[A-F0-9]{8}-){3}[A-F0-9]{8}$/.test(code)){
+  const id=code.slice(4).replaceAll('-','');
+  code=[id.slice(0,8),id.slice(8,12),id.slice(12,16),id.slice(16,20),id.slice(20)].join('-');
+ }
+ const isNumber=number.test(code);
+ if(!isNumber&&!uuid.test(code)){message('Enter a complete verification number, original code or certificate link.');return}
+ message('Checking the academy register…');
+ try{
+  let id=code.toLowerCase();
+  if(isNumber){
+   const alias=await read(code);
+   if(seq!==request)return;
+   if(alias?.isValid===false){message('This certificate is no longer valid.');return}
+   if(!uuid.test(alias?.ref)){message('No matching certificate. Check the number.');return}
+   id=alias.ref;
   }
-  form.elements.verify.value=code;
-  result.textContent='Checking the academy register…';
-  try{
-    const x=(await firebase.database().ref('public_certificates/'+code).once('value')).val();
-    if(seq!==request)return;
-    if(!x){result.innerHTML='<p class="problem">No matching certificate. Check the code or contact the academy.</p>';return}
-    if(x.isValid!==true||x.verificationCode!==code){
-      result.innerHTML='<p class="problem">This certificate is no longer valid. Contact the academy.</p>';return;
-    }
-    result.innerHTML='<section class="sheet">'+badge('Valid certificate')+
-       '<p>'+esc(x.academy||'Fluent Future Academy')+' · '+esc(x.title||'Certificate of Completion')+'</p><h2>'+esc(x.studentName)+'</h2><p>'+esc(x.className)+' · Grade '+esc(x.grade)+'</p><p>Issued '+esc(x.issueDate)+'</p><small>'+esc(code)+'</small>'+
-      '<p lang="ta">சான்றிதழ் செல்லுபடியாகிறது. பெயர், வகுப்பு, மதிப்பெண் தரம், தேதி ஆகியவை சான்றிதழுடன் பொருந்துகிறதா என்று பார்க்கவும்.</p></section>';
-  }catch{
-    if(seq===request)result.innerHTML='<p class="problem">Unable to reach the register. Check your connection and try again.</p>';
+  const x=await read(id);
+  if(seq!==request)return;
+  if(!x){message('No matching certificate. Check the number or contact the academy.');return}
+  if(x.isValid!==true||x.verificationCode!==id||(isNumber&&x.serial!==code)){
+   message('This certificate is no longer valid. Contact the academy.');return;
   }
+  const serial=number.test(x.serial)?x.serial:legacyNumber(id);
+  const info=(k,v)=>'<div style="padding:12px;min-width:0"><small>'+esc(k)+'</small><br><b>'+esc(v)+'</b></div>';
+  result.innerHTML=`<section style="overflow-wrap:anywhere;border:1px solid #dbc595;border-radius:16px;text-align:center;overflow:hidden;background:#fffcf5">
+   <div style="background:#102f50;color:#fff;padding:22px 12px;border-bottom:3px solid #c7a65b">
+   <strong style="color:#a7efce">✓ Valid certificate</strong>
+   <p style="color:white;margin:12px 0 0">${esc(x.academy||'Fluent Future Academy')}</p></div>
+   <div style="padding:26px 10px;color:#102f50">
+   <small style="letter-spacing:1.5px">VERIFICATION NUMBER</small>
+   <div style="margin:8px auto 24px;font-weight:700;font-size:clamp(15px,3vw,21px);user-select:all">${esc(serial)}</div>
+   ${esc(x.title||'Certificate of Completion')}
+   <h2 style="font:700 30px Georgia,serif;margin:10px auto;color:#102f50">${esc(x.studentName)}</h2>
+   <div style="display:flex;justify-content:center;flex-wrap:wrap">${info('Course',course(x.className))+info('Grade',x.grade)+info('Issued',x.issueDate)}</div></div>
+   </section>`;
+  form.elements.verify.value='';
+ }catch{if(seq===request)message('Unable to reach the academy. Check your connection and try again.')}
 }
-form.onsubmit=e=>{e.preventDefault();lookup()};
+form.onsubmit=e=>{e.preventDefault();lookup(form.elements.verify.value)};
 form.oninput=()=>{request++;result.textContent=''};
-if(supplied)lookup();
+if(supplied)lookup(supplied);

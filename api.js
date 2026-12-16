@@ -97,6 +97,20 @@ function clash(r,slot){
    check(!reason,t.day+' • '+reason+' already booked '+t.startTime+' – '+t.endTime+'. No sessions saved.');
  }
 }
+function courseName(v){
+ const n=gradeNumber(v);
+ return n?'Grade '+n:v;
+}
+function setSerial(r,record){
+ if(record.serial)return;
+ const used=new Set(Object.values(r.certificates||{}).map(x=>x.serial));
+ let serial;
+ do{
+   const suffix=crypto.randomUUID().replaceAll('-','').slice(0,12).toUpperCase().match(/.{4}/g).join('-');
+   serial='FFA-'+record.issueDate.slice(0,4)+'-'+suffix;
+ }while(used.has(serial));
+ record.serial=serial;
+}
 function customize(record,d){
  const a=d.design;
  if(!a)return;
@@ -104,15 +118,20 @@ function customize(record,d){
  for(const k of ['academy','title','intro','message','signer','position','signature','roleLabel','subtitle','seal','gradeLabel','dateLabel']){
   fields[k]=str(a[k]??'',k==='message'?220:100,!['academy','title'].includes(k));
  }
+ fields.registration=str(a.registration??'',64,true);
+ fields.registrationSide=a.registrationSide==='left'?'left':'right';
+ fields.showInstructor=a.showInstructor!==false;
+ fields.showDirector=a.showDirector!==false;
+ check(fields.showInstructor||fields.showDirector,'Select at least one signatory.');
  fields.color=/^#[0-9a-f]{6}$/i.test(a.color)?a.color:'#10365a';
  fields.accent=/^#[0-9a-f]{6}$/i.test(a.accent)?a.accent:'#b58232';
  if(a.logo){
   check(/^data:image\/(jpeg|png);base64,[a-zA-Z0-9+/]+=*$/.test(a.logo)&&a.logo.length<=100000,'Invalid logo.');
   fields.logo=a.logo;
  }
- Object.assign(record,{studentName:str(d.studentName,180),className:str(d.className,150),grade:str(d.grade,24),issueDate:date(d.issueDate),design:fields,academy:fields.academy,title:fields.title});
+ Object.assign(record,{studentName:str(d.studentName,180),className:courseName(str(d.className,150)),grade:str(d.grade,24),issueDate:date(d.issueDate),design:fields,academy:fields.academy,title:fields.title});
 }
-function verify(c){return c?.isValid===true?pick(c,'academy title studentName className issueDate grade verificationCode isValid'):{isValid:false}}
+function verify(c){return c?.isValid===true?pick(c,'serial academy title studentName className issueDate grade verificationCode isValid'):{isValid:false}}
 async function mutate(r,action,d,user,nonce=crypto.randomUUID()){
   const uid=user.uid;
   const timestamp=Date.now(),by=uid||'public-form';
@@ -312,6 +331,7 @@ async function mutate(r,action,d,user,nonce=crypto.randomUUID()){
       check(!Object.values(certs).some(x=>x.isValid&&x.studentId===id&&x.classId===cid),'Valid certificate already issued');
       const record={studentId:id,studentName:s.name,classId:cid,className:c.name||c.className,issueDate:today(),grade:g,verificationCode:nonce,isValid:true};
       customize(record,d);
+      setSerial(r,record);
       if(d.reuse&&record.design)c.awardStyle=record.design;
       certs[nonce]=record;
       logAudit('create','certificate',nonce,id);return {id:nonce,record};
@@ -320,6 +340,7 @@ async function mutate(r,action,d,user,nonce=crypto.randomUUID()){
       const record=r.certificates[key(id)];
       check(record?.isValid&&d.design,'Certificate unavailable');
       customize(record,d);
+      setSerial(r,record);
       if(d.reuse&&record.design&&r.classes[record.classId])r.classes[record.classId].awardStyle=record.design;
       logAudit('edit','certificate',id,record.studentName+' • '+record.className);return {id,record};
     }
@@ -348,7 +369,13 @@ window.academy=async(action,d={})=>{
     for(const i of new Set([...Object.keys(original[k]),...Object.keys(r[k])])){
       if(JSON.stringify(original[k][i])===JSON.stringify(r[k][i]))continue;
       changes[k+'/'+i]=r[k][i]??null;
-      if(k==='certificates')changes['public_certificates/'+i]=verify(r[k][i]);
+      if(k==='certificates'){
+        const cert=r[k][i],serial=cert?.serial||original[k][i]?.serial;
+        changes['public_certificates/'+i]=verify(cert);
+        if(serial&&/^FFA-\d{4}-(?:[A-F0-9]{4}-){2}[A-F0-9]{4}$/.test(serial)){
+          changes['public_certificates/'+serial]=cert?.isValid?{ref:i}:{isValid:false};
+        }
+      }
     }
   }
   if(Object.keys(changes).length>1){

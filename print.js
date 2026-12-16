@@ -1,5 +1,5 @@
 import {esc,cash,load,dialog} from './ui.js?v=17';
-export {certificate} from './awards.js?v=17';
+export {certificate} from './awards.js?v=19';
 import {photoPage,preview} from './files.js?v=17';
 import {assets,payment,numberFor,attendanceCode,identity,ordered,schedule} from './paper.js?v=17';
 export async function receipt(id,x,small=false){

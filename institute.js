@@ -1,5 +1,5 @@
 import {roll,identify,pendingAttendance,confirmEntry} from './roll.js?v=17';
-import {designer} from './awards.js?v=17';
+import {designer} from './awards.js?v=19';
 let feeClass='',admissionClass='',lastScreen='',pending=true;
 const plans=new Map();
 const activePlan=cls=>data.classes?.[cls]?.activePlan||'main';
@@ -8,7 +8,7 @@ const chosenPlan=cls=>planOptions(cls).some(([k])=>k===plans.get(cls))?plans.get
 const planName=(cls,id)=>planOptions(cls).find(([k])=>k===id)?.[1]||'Weekly timetable';
 import {$,root,esc,entries,values,cash,button as btn,badge,field,select,row,panel,cards,link,table,dialog,modal,error,load,receiptRows,certificateRows,today} from './ui.js?v=17';
 import {numberFor,ordered} from './paper.js?v=17';
-import {ids,receipt,certificate,timetableFile,studentQR} from './print.js?v=17';
+import {ids,receipt,certificate,timetableFile,studentQR} from './print.js?v=19';
 
 import {sessionForm,photoEditor} from './options.js?v=17';
 
