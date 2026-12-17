@@ -7,21 +7,14 @@ const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyDQ6U8AePO5mwcLEwj
 // ============================================
 // CLOUD CONFIG (Same as admin.js)
 // ============================================
-const appConfig = {
-  apiKey: "AIzaSyAXTPxNngR3i6wwJv6kfNqJn6jrjKLQgHk",
-  authDomain: "fluent-future-academy.firebaseapp.com",
-  projectId: "fluent-future-academy",
-  storageBucket: "fluent-future-academy.firebasestorage.app",
-  messagingSenderId: "228748850828",
-  appId: "1:228748850828:web:06e285e99cdc1eca9f2da9",
-  databaseURL: "https://fluent-future-academy-default-rtdb.asia-southeast1.firebasedatabase.app"
-};
-
-if (typeof firebase !== 'undefined' && !firebase.apps.length) {
-  firebase.initializeApp(appConfig);
-}
-const db = firebase.database();
 async function saveAdmission(data){
+  const user=await window.parentAccess.verified();
+  if(user.email!==data.email) throw Error("Please review the signed-in email.");
+  const db=window.parentAccess.app.database();
+  const stamp='parentAdmissionTime/'+user.uid;
+  const previous=(await db.ref(stamp).once('value')).val();
+  const offset=(await db.ref('.info/serverTimeOffset').once('value')).val()||0;
+  if(previous && previous+30000>Date.now()+offset)throw Error('WAIT');
   const counter=db.ref('lastAdmissionNumber');
   for(let attempt=0;attempt<5;attempt++){
     const last=(await counter.once('value')).val();
@@ -31,7 +24,8 @@ async function saveAdmission(data){
     try{
       await db.ref().update({
         lastAdmissionNumber:last+1,
-        ['submissions/'+admissionNumber]:{...sheetData,timestamp:new Date().toISOString()}
+        [stamp]:firebase.database.ServerValue.TIMESTAMP,
+        ['submissions/'+admissionNumber]:{...sheetData,parentUid:user.uid,timestamp:new Date().toISOString()}
       });
       return sheetData;
     }catch(e){
@@ -480,7 +474,7 @@ async function finalSubmit(data) {
     if (confirmBtn) { confirmBtn.disabled = false; confirmBtn.classList.remove("loading"); }
     if (editBtn) editBtn.disabled = false;
     if (label) label.textContent = "Confirm & Submit";
-    alert("Sorry, something went wrong while submitting. Please try again.");
+    alert(err.message==='WAIT'?'Please wait 30 seconds between applications.':'Application not saved. Check your connection and Google sign-in. If this continues, contact the academy.');
   }
 }
 
@@ -499,6 +493,9 @@ document.addEventListener("DOMContentLoaded", function () {
     pendingData = data;
     openPreview(data);
   });
+
+  const submit = document.getElementById("submitBtn");
+  if (submit) submit.disabled = false;
 
   // Step 2: parent confirms -> real submission
   const confirmBtn = document.getElementById("previewConfirm");

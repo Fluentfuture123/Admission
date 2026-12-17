@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'; form-action 'none'; script-src 'self' https://*.firebaseio.com https://*.firebasedatabase.app https://apis.google.com; script-src-attr 'none'; worker-src 'self' blob:">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <title>Fluent Future Admission Form</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="poppins.css" rel="stylesheet">
   <link rel="stylesheet" type="text/css" href="style.css">
   <link rel="stylesheet" href="smooth.css">
   <link rel="icon" type="image/png" href="IMG/logo.jpeg">
@@ -79,8 +79,47 @@
   }
 </style>
 
+<link rel="stylesheet" href="parents.css?v=23">
 </head>
 <body>
+<section id="ffGate" aria-labelledby="ffTitle">
+  <div class="ffBox">
+    <div class="ffBrand"><img src="IMG/logo.jpeg" alt="" width="52" height="52"><span>Fluent Future Academy</span></div>
+    <div class="ffArt" aria-hidden="true">
+      <svg viewBox="0 0 340 128" width="340" height="128" fill="none">
+        <ellipse cx="170" cy="112" rx="88" ry="8" fill="#144d95" opacity=".09"/>
+        <path d="M77 68Q77 7 174 10T261 72Q260 109 170 106T77 68" fill="#dff3ff"/>
+        <path d="M51 75C6 29 168 7 226 33S287 55 299 29" stroke="#75b4ec" stroke-width="2" stroke-dasharray="4 6"/>
+        <path d="M276 23L314 12L299 45L294 30Z" fill="#46ad68"/><path d="M294 30L314 12L290 36" fill="#187742"/>
+        <path d="M100 67L170 77L240 67V103L170 116L100 103Z" fill="#175eb6"/>
+        <path d="M105 62Q136 59 170 76Q204 59 235 62V98Q203 96 170 111Q137 96 105 98Z" fill="white" stroke="#8cc9f4" stroke-width="2"/>
+        <path d="M170 76V110M114 75L155 83M114 84L155 92M185 83L226 75M185 92L226 84" stroke="#b1dafe" stroke-width="3" stroke-linecap="round"/>
+        <path d="M132 39V58Q170 78 208 58V39" fill="#1858a6"/>
+        <path d="M170 12L227 34L170 56L113 34Z" fill="#2388eb"/>
+        <path d="M170 34L217 43V64" stroke="#ffd466" stroke-width="3"/><circle cx="217" cy="65" r="4" fill="#ffbd42"/>
+        <path d="M81 36V52M73 44H89M256 64V75M251 69H261" stroke="#44b471" stroke-linecap="round" stroke-width="4"/>
+      </svg>
+    </div>
+    <div class="ffPill">PARENT ACCESS</div>
+    <h1 id="ffTitle">Welcome, parents</h1>
+    <p>Use your Google account to open your child’s admission form.</p>
+    <button type="button" id="ffGoogle" disabled>
+      <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
+        <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+        <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+        <path fill="#FBBC05" d="M10.53 28.59a14.52 14.52 0 0 1 0-9.18l-7.98-6.19a24 24 0 0 0 0 21.56z"/>
+        <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.8l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.46-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+      </svg>Continue with Google
+    </button>
+    <div id="ffNote" role="status">Checking sign-in…</div>
+    <noscript>Enable JavaScript to sign in.</noscript>
+    <button type="button" id="ffRetry" hidden>Try again</button>
+    <div class="ffHelp">Need help? <a href="contact.html" target="_self">Contact the academy</a></div>
+  </div>
+</section>
+
+<div id="ffContent" hidden>
+<div class="ffAccount"><span id="ffMail"></span><button id="ffExit" type="button">Sign out</button></div>
 
   <!-- Header Section -->
   <div class="container">
@@ -91,7 +130,7 @@
   <!-- Admission Form -->
   <div class="form-container">
     <h2>Fluent Future Admission Form</h2>
-    <form id="admissionForm">
+    <form id="admissionForm" method="post" target="_self">
 
       <label for="name">Full Name:</label>
       <input type="text" id="name" name="name" placeholder="Student's full name" autocomplete="name" autocapitalize="words" enterkeyhint="next" required>
@@ -145,8 +184,8 @@
         </label>
       </div>
 
-      <label for="email">Email:</label>
-      <input type="email" id="email" name="email" placeholder="name@example.com" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" enterkeyhint="next" required>
+      <label for="email">Parent email (Google)</label>
+      <input type="email" id="email" readonly name="email" placeholder="name@example.com" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" enterkeyhint="next" required>
 
       <label for="phone">Phone Number:</label>
       <input type="tel" id="phone" name="phone" placeholder="e.g. 077 123 4567" autocomplete="tel" inputmode="tel" enterkeyhint="next" required>
@@ -211,7 +250,7 @@
       <textarea id="message" name="message" rows="3" placeholder="Anything we should know? (optional)"></textarea>
 
       <!-- Submit Button -->
-      <button type="submit" class="submit-btn" id="submitBtn">Submit</button>
+      <button type="submit" class="submit-btn" id="submitBtn" disabled>Submit</button>
 
     </form>
   </div>
@@ -225,10 +264,6 @@
       </div>
     </div>
   </footer>
-
-  <!-- Backend SDK -->
-  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
 
   <!-- Review & Confirm -->
   <div class="preview-modal" id="previewModal" aria-hidden="true">
@@ -254,7 +289,10 @@
 
   <script src="icons.js"></script>
   <script src="bg-anim.js"></script>
-  <script src="script.js?v=spark2" defer></script>
+  <script src="script.js?v=23" defer></script>
 
+</div>
+<script src="ff-firebase-app-compat.js" integrity="sha384-ViccRjS0k/lvYsrtaKXk+ES61/4PAZlFI/mPHmLC1YWzK0AIbXbI5ZXDzcm3F8gH"></script><script src="ff-firebase-auth-compat.js" integrity="sha384-+/4lqMnmLqwbdHXshvGDmBTeWlNoPRdjXi4ZsiBj10EhQXaTBe3RF5JZktdSjug6"></script><script src="ff-firebase-database-compat.js" integrity="sha384-f6/UpzjTjIXASlp20cArQsaRh1EvHVJd5kegy/gYR9W2D0a32TnEqUEiW4Zm/5O0"></script>
+<script src="parents.js?v=23"></script>
 </body>
 </html>
