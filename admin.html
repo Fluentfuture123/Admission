@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'; form-action 'none'; script-src 'self' https://*.firebaseio.com https://*.firebasedatabase.app https://cdn.jsdelivr.net https://apis.google.com; script-src-attr 'none'; worker-src 'self' blob:">
+  <meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'; form-action 'none'; script-src 'self' https://*.firebaseio.com https://*.firebasedatabase.app https://apis.google.com; script-src-attr 'none'; worker-src 'self' blob:">
   <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#f0f9ff" />
@@ -46,15 +46,15 @@
     }
   </style>
 <base target="_blank">
-<link rel="stylesheet" href="institute.css?v=20"></head>
+<link rel="stylesheet" href="institute.css?v=20"><link rel="manifest" href="admin.webmanifest"><link rel="apple-touch-icon" href="admin-192.png"><link rel="stylesheet" href="access.css?v=24"><script src="alerts.js?v=24" defer></script></head>
 <body>
   <!-- Auth Checking Overlay -->
   <div class="auth-checking" id="authChecking">
     <div class="auth-spinner"></div>
     <div class="auth-text" role="status">Checking authentication...</div>
     <div class="auth-help" hidden><span id="authNotice" role="alert"></span><br>
-      <a target="_self" href="admin.html?v=21">Retry</a>
-      <a target="_self" href="Naz235.html">Sign in</a>
+      <a target="_self" href="admin.html?v=24">Retry</a>
+      <a target="_self" href="admin-login.html">Sign in</a>
     </div>
   </div>
 
@@ -77,7 +77,7 @@
     </header>
 
     <nav id="tabs" class="ff" aria-label="Institute modules"></nav>
-    <main class="ff" id="workspace" hidden></main>
+    <div class="ff" id="pendingNotice" hidden></div><main class="ff" id="workspace" hidden></main>
     <section id="legacy" hidden>
     <div class="stats-row">
       <div class="stat-card stat-total">
@@ -223,6 +223,6 @@
 <script src="ff-firebase-database-compat.js" integrity="sha384-f6/UpzjTjIXASlp20cArQsaRh1EvHVJd5kegy/gYR9W2D0a32TnEqUEiW4Zm/5O0"></script>
 
   <script src="icons.js"></script>
-  <script src="admin.js?v=21"></script>
-<script src="api.js?v=19"></script><script type="module" src="institute.js?v=20"></script><script src="pickers.js?v=spark6" defer></script></body>
+  <script src="admin.js?v=24"></script>
+<script src="api.js?v=19"></script><script src="ff-chart-4.4.7.js" integrity="sha384-HqQKq1puYxJ8YstQVVDVMvM62Mpajfolj6DV+sdMstbzxqPcH8TacoZN7SEoL0/N" defer></script><script type="module" src="institute.js?v=24"></script><script src="pickers.js?v=spark6" defer></script></body>
 </html>

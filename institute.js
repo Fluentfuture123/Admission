@@ -48,7 +48,7 @@ function applyLookup(){
 
 let current='',studentSearch='',studentClass='',role,admin,tab,cid='',day=today(),filter='All',query='',data={},serial=0,charts=[],dirty=false;
 const tabs={
-  admin:['Students','Admissions','Overview','Classes','Attendance','Timetable','Fees','Gradebook','Certificates','Audit logs'],
+  admin:['Students','Admissions','Access Requests','Overview','Classes','Attendance','Timetable','Fees','Gradebook','Certificates','Audit logs'],
   teacher:['Overview','Students','Classes','Attendance','Timetable','Gradebook','Certificates','Leave'],
   accountant:['Overview','Fees']
 };
@@ -93,7 +93,7 @@ function summary(){
     graphs.push(['Monthly collections (LKR)','line',months,months.map(m=>values(data.fees).filter(x=>x.date.startsWith(m)).reduce((n,x)=>n+Number(x.amountPaid),0))]);
   }
   const version=serial;
-  load('Chart','https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js').then(()=>{
+  load('Chart','ff-chart-4.4.7.js').then(()=>{
     if(version!==serial||tab!=='Overview')return;
     graphs.forEach(([label,type,labels,points],i)=>{
       const circle=type==='doughnut';
@@ -289,6 +289,7 @@ function events(){
   return table(['Time','Action','Type','ID','Details','By'],rows.filter(xs=>!query||compact(xs.join(' ')).includes(compact(query))||people.some(i=>compact(xs[3])===i||compact(xs[4]).startsWith(i))).map(xs=>xs.map(esc)),'Audit');
 }
 const pages={Overview:summary,Students:directory,Classes:classPage,Timetable:timetable,Attendance:attendance,Fees:fees,Gradebook:academics,Certificates:academics,'Audit logs':logs};
+import {startReview,mountReview} from './review.js?v=24';
 function render(){
   const screen=tab+'|'+current;
   if(screen!==lastScreen){
@@ -304,6 +305,7 @@ function render(){
   $('#tabs').innerHTML=`<div class="modulebar"><label>Go to<select name="module" class="edit-input" aria-label="Go to section">${tabs[role].map(t=>`<option ${t===tab?'selected':''}>${t}</option>`).join('')}</select></label>${btn('Sign out','logout')}</div><div class="desktopNav">${tabsHtml}<a href="portal.html">Verify certificate</a>${btn('Sign out','logout')}</div>`;
   $('#tabs select').onchange=e=>action('tab',e.target.value);
   $('#legacy').hidden=tab!=='Admissions';root.hidden=tab==='Admissions';
+  if(admin&&tab==='Access Requests'){mountReview(root);return}
   const available=classes();
   if(!available.some(([i])=>i===feeClass))feeClass='';
   if(!available.some(([i])=>i===admissionClass))admissionClass='';
@@ -495,6 +497,14 @@ for(const host of [root,$('#tabs')])host.onclick=async e=>{
 window.startInstitute=r=>{
   if(role)return;
   role=r;admin=r==='admin';tab=tabs[r][0];
+  if(admin){
+    const open=()=>action('tab','Access Requests');
+    if(location.hash==='#requests')tab='Access Requests';
+    try{if(sessionStorage.getItem('ff-open-requests'))tab='Access Requests';sessionStorage.removeItem('ff-open-requests')}catch{}
+    if(location.hash==='#requests')history.replaceState(null,'',location.pathname);
+    startReview(db,open);
+    navigator.serviceWorker?.addEventListener('message',e=>{if(e.data==='openRequests')open()});
+  }
   $('.header-text p').textContent=school+' • '+role;
   render();
   db.ref('submissions').on('child_added',()=>{clearTimeout(window.rosterRefresh);window.rosterRefresh=setTimeout(()=>refresh().catch(error),400)});

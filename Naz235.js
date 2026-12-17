@@ -295,7 +295,7 @@ function showSuccessAnimation() {
 }
 
 function redirectToAdmin() {
-  if(auth.currentUser)window.location.replace("admin.html");
+  if(auth.currentUser){let target='admin.html';try{if(sessionStorage.getItem('ff-open-requests'))target+='#requests'}catch{}window.location.replace(target)}
 }
 
 /* ============================================ */

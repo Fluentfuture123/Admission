@@ -59,6 +59,7 @@ async function state(user){
    by('ffMail').textContent=user.email;
    if(by('email'))by('email').value=user.email;
    gate.hidden=true;content.hidden=false;
+   if(by('protectedForm'))window.beginRequest?.(app.database(),user);
    if(by('particles'))window.dispatchEvent(new Event('resize'));
  }catch(error){
    hide();await auth.signOut().catch(()=>{});failure(error);

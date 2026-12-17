@@ -894,9 +894,11 @@ async function initAuthGuard(){
  let activeUid=null;
  auth.onAuthStateChanged(user=>{
   if(!user){
+    window.ffStopAlerts?.();
+    if(location.hash==='#requests')try{sessionStorage.setItem('ff-open-requests','1')}catch{}
     const id=new URLSearchParams(location.hash.slice(1)).get('attend');
     if(id&&id.length<=128)try{sessionStorage.setItem('ff-attendance',JSON.stringify({id,until:Date.now()+600000}))}catch{}
-    location.replace('Naz235.html');return
+    location.replace('admin-login.html');return
    }
   if(activeUid&&activeUid!==user.uid){location.reload();return}
   activeUid=user.uid;
@@ -912,7 +914,7 @@ async function initAuthGuard(){
   },()=>{
     clearTimeout(authTimeout);
     const guard=document.getElementById('authChecking');
-    if(!guard)return;
+    if(!guard||!auth.currentUser)return;
     document.body.replaceChildren(guard);
     guard.classList.remove('hidden');
     authProblem('Could not confirm admin access. Check your connection and retry.');
@@ -922,9 +924,10 @@ async function initAuthGuard(){
 function authOverlayHide(){clearTimeout(authTimeout);document.getElementById('authChecking').classList.add('hidden')}
 
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-function handleLogout() {
+async function handleLogout() {
   if (!confirm("Are you sure you want to logout?")) return;
 
+  await window.ffStopAlerts?.(true).catch(()=>{});
   // Unsubscribe from Cloud listeners before logout
   submissionsRef.off();
   cloudSyncStarted = false;
@@ -935,7 +938,6 @@ function handleLogout() {
 
   firebase.auth().signOut().then(() => {
     try{sessionStorage.removeItem("ff-attendance")}catch{}
-    window.location.replace("Naz235.html");
   }).catch((error) => {
     console.error("Logout error:", error);
     if (window.staffRole==='admin') setupCloudSync();

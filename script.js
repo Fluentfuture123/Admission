@@ -22,10 +22,12 @@ async function saveAdmission(data){
     const admissionNumber='FF-'+(last+1);
     const sheetData={...data,action:'submit',status:'Active',admissionNumber};
     try{
+      const permit=await window.admissionPermit();
       await db.ref().update({
+        ...permit.update,
         lastAdmissionNumber:last+1,
         [stamp]:firebase.database.ServerValue.TIMESTAMP,
-        ['submissions/'+admissionNumber]:{...sheetData,parentUid:user.uid,timestamp:new Date().toISOString()}
+        ['submissions/'+admissionNumber]:{...permit.fields,...sheetData,parentUid:user.uid,timestamp:new Date().toISOString()}
       });
       return sheetData;
     }catch(e){
@@ -474,7 +476,7 @@ async function finalSubmit(data) {
     if (confirmBtn) { confirmBtn.disabled = false; confirmBtn.classList.remove("loading"); }
     if (editBtn) editBtn.disabled = false;
     if (label) label.textContent = "Confirm & Submit";
-    alert(err.message==='WAIT'?'Please wait 30 seconds between applications.':'Application not saved. Check your connection and Google sign-in. If this continues, contact the academy.');
+    alert(err.message==='WAIT'?'Please wait 30 seconds between applications.':'Application not saved. Check your permission, connection and Google sign-in. If this continues, contact the academy.');
   }
 }
 
