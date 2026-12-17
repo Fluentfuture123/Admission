@@ -5,6 +5,7 @@
 
 // App Configuration
 const appConfig = {
+  databaseURL:"https://fluent-future-academy-default-rtdb.asia-southeast1.firebasedatabase.app",
   apiKey: "AIzaSyAXTPxNngR3i6wwJv6kfNqJn6jrjKLQgHk",
   authDomain: "fluent-future-academy.firebaseapp.com",
   projectId: "fluent-future-academy",
@@ -45,16 +46,22 @@ const particlesContainer = document.getElementById("particles");
 
 document.addEventListener("DOMContentLoaded", () => {
   loginForm.addEventListener("submit", handleLogin);
+  let initialized=false;
   auth.onAuthStateChanged(user=>{
     if(user){
       if(!loggingIn)redirectToAdmin();
       return;
     }
+    if(initialized)return;
+    initialized=true;
     initTheme();
     createParticles();
     loadRememberedEmail();
     setupEventListeners();
     loginBtn.disabled=false;
+    if(googleBtn)auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)
+      .then(()=>{googleBtn.disabled=false})
+      .catch(()=>showToast("Allow browser storage and reload.","error"));
   },()=>showToast("Could not restore sign-in. Please reload the page.","error"));
 });
 
@@ -128,7 +135,7 @@ function loadRememberedEmail() {
   if (remembered) {
     try {
       const data = JSON.parse(remembered);
-      if (data.email) {
+      if (data.email && !emailInput.value) {
         emailInput.value = data.email;
         emailInput.classList.add("has-value");
         rememberMe.checked = true;
@@ -201,20 +208,13 @@ function handleLogin(e) {
     })
     .catch((error)=>{
       loggingIn=false;
-      if (error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
-        setLoading(false);
-        showToast("Invalid email or password. Please try again.", "error");
-        shakeCard();
+      setLoading(false);
+      const invalid = credentialErrors.has(error.code);
+      showToast(invalid ? "Check your admin email and password. Use Forgot password? to reset it." : authMessage(error), "error");
+      shakeCard();
+      if(invalid) {
         passwordInput.value = "";
         passwordInput.focus();
-      } else if (error.code === 'auth/network-request-failed') {
-        setLoading(false);
-        showToast("Network error. Check your internet connection.", "error");
-        shakeCard();
-      } else {
-        setLoading(false);
-        showToast("Login error: " + cleanErrorMessage(error.message), "error");
-        shakeCard();
       }
     });
 }
@@ -248,6 +248,7 @@ function shakeCard() {
 
 function setLoading(loading) {
   loginBtn.disabled=loading;
+  if(googleBtn)googleBtn.disabled=loading;
   if (loading) {
     loginBtn.classList.add("loading");
     loginBtn.querySelector('.btn-text').textContent = "Signing in...";
@@ -261,15 +262,24 @@ function setLoading(loading) {
   }
 }
 
-function cleanErrorMessage(msg) {
-  return String(msg || "Something went wrong")
-    .replace(/^Firebase:\s*/i, "")
-    .replace(/\s*\(auth\/[^)]+\)\.?/i, "")
-    .replace(/Firebase/gi, "")
-    .trim() || "Something went wrong";
+const credentialErrors=new Set(['auth/wrong-password','auth/user-not-found','auth/invalid-credential','auth/invalid-login-credentials']);
+function authMessage(err) {
+  const code=err?.code;
+  const messages={
+    'auth/operation-not-allowed':'Email/Password sign-in is disabled. Check Firebase Authentication settings.',
+    'auth/user-disabled':'This account is disabled. Contact the academy.',
+    'auth/network-request-failed':'Check your internet connection and try again.',
+    'auth/too-many-requests':'Too many attempts. Wait before trying again.',
+    'auth/web-storage-unsupported':'Allow site storage in your browser, then reload.',
+    'auth/invalid-email':'Check the admin email address.',
+    'auth/unauthorized-domain':'Check the authorized domains in Firebase.',
+    'auth/invalid-api-key':'Check the Firebase web configuration.'
+  };
+  return messages[code] || 'Unable to complete the request. '+(/^auth\/[a-z-]+$/.test(code)?code:'Please reload and try again.');
 }
-
+let toastTimer;
 function showToast(message, type = "error") {
+  clearTimeout(toastTimer);
   toastMessage.textContent = message;
 
   const icon = toast.querySelector('.toast-icon');
@@ -281,9 +291,9 @@ function showToast(message, type = "error") {
 
   toast.classList.add("show");
 
-  setTimeout(() => {
+  toastTimer=setTimeout(() => {
     toast.classList.remove("show");
-  }, 4000);
+  }, 7500);
 }
 
 function showSuccessAnimation() {
@@ -339,7 +349,7 @@ function setupEventListeners() {
   });
 
   if (loginForm) {
-    loginForm.setAttribute("autocomplete", "off");
+    loginForm.setAttribute("autocomplete", "on");
   }
 
   document.addEventListener("keydown", (e) => {
@@ -355,10 +365,67 @@ function setupEventListeners() {
 /* ============================================ */
 
 const forgotPassword = document.getElementById("forgotPassword");
-if (forgotPassword) {
-  forgotPassword.addEventListener("click", (e) => {
-    e.preventDefault();
-    showToast("Please contact the administrator to reset your password.", "info");
-  });
-}
+let sending=false, nextReset=0;
+forgotPassword?.addEventListener("click",async e=>{
+  e.preventDefault();
+  if (sending||loggingIn||loginBtn.disabled) return;
+  const email=emailInput.value.trim();
+  if(!isValidEmail(email)){
+    emailInput.focus();
+    showToast("Enter your admin email address first.","info");
+    return;
+  }
+  if(Date.now()<nextReset){
+    showToast("Please wait a minute and check your inbox and spam folder.","info");
+    return;
+  }
+  if(!confirm("Send a password reset link to "+email+"?"))return;
+  const sent=()=>{
+    nextReset=Date.now()+60000;
+    showToast("If this email is registered, check your inbox and spam folder for a reset link.","info");
+  };
+  sending=true;
+  loginBtn.disabled=true;
+  forgotPassword.textContent="Sending…";
+  try{
+    await auth.sendPasswordResetEmail(email);
+    sent();
+  }catch(error){
+    if(credentialErrors.has(error.code)||error.code==='auth/user-disabled')sent();
+    else showToast(authMessage(error),"error");
+  }finally{
+    sending=false;
+    loginBtn.disabled=false;
+    forgotPassword.textContent="Forgot password?";
+  }
+});
 
+const googleBtn=document.getElementById('adminGoogle');
+if(googleBtn)googleBtn.onclick=async()=>{
+  if(loggingIn||sending||googleBtn.disabled)return;
+  loggingIn=true;
+  setLoading(true);
+  const provider=new firebase.auth.GoogleAuthProvider();
+  provider.setCustomParameters({prompt:'select_account'});
+  let signed=false,timer;
+  try{
+    const result=await auth.signInWithPopup(provider);
+    signed=true;
+    const snapshot=await Promise.race([firebase.database().ref('admin_uid').once('value'),
+      new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),12000)})]);
+    if(snapshot.val()!==result.user.uid)throw Error('denied');
+    passwordInput.value='';
+    showSuccessAnimation();
+  }catch(error){
+    if(signed)await auth.signOut().catch(()=>{});
+    loggingIn=false;
+    setLoading(false);
+    const message={
+      'auth/popup-closed-by-user':'Google sign-in cancelled.',
+      'auth/popup-blocked':'Allow pop-ups and try again in Chrome or Safari.',
+      'auth/account-exists-with-different-credential':'Use your original admin sign-in method.',
+      'auth/operation-not-allowed':'Google sign-in is disabled in Firebase.'
+    }[error.code];
+    showToast(signed ? (error.message==='timeout'?'Could not verify admin access. Check your connection.':'Admin access not confirmed. Check your admin account and Firebase permissions.') : message||authMessage(error),'error');
+  }finally{clearTimeout(timer)}
+};
