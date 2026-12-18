@@ -971,18 +971,55 @@ document.addEventListener("DOMContentLoaded", () => {
   const btnClear = document.getElementById("btnClearAll");
   if (btnClear) btnClear.addEventListener("click", clearAll);
 
-  const btnRefresh = document.getElementById("btnRefresh");
-  if (btnRefresh) {
-    btnRefresh.addEventListener("click", () => {
-      setRefreshState("Syncing...", true);
-      // Force cloud re-sync
-      if (!firebase.auth().currentUser) { setRefreshState("Refresh", false); return; }
-      setupCloudSync();
-      submissionsRef.once('value').then(applyCloudSnapshot).catch(showCloudError).finally(() => {
-        setRefreshState("Refresh", false);
-      });
-    });
+  const btnRefresh = document.getElementById('btnRefresh');
+  const status = document.getElementById('admissionSync');
+  const section = document.getElementById('legacy');
+  if (btnRefresh && status && section) {
+    let checking=false, lastCheck=0, connected=false, timer;
+    const delay=120000;
+    db.ref('.info/connected').on('value', snap=>{connected=snap.val()===true});
+    const visible=()=>!section.hidden&&!document.hidden&&window.staffRole==='admin'&&firebase.auth().currentUser;
+    function schedule(){
+      clearTimeout(timer);
+      if(visible()&&!checking)timer=setTimeout(check,Math.max(0,lastCheck+delay-Date.now()));
+    }
+    async function check(){
+      const user=visible();
+      if(!user||checking)return;
+      checking=true;
+      clearTimeout(timer);
+      const start=Date.now();
+      setRefreshState('Checking…',true);
+      status.textContent='Checking for new admissions…';
+      let timeout;
+      try{
+        setupCloudSync();
+        if(!connected||!navigator.onLine)throw Error('Offline');
+        const snap=await Promise.race([submissionsRef.get(),new Promise((_,reject)=>{
+          timeout=setTimeout(()=>reject(Error('Timeout')),15000);
+        })]);
+        if(!connected)throw Error('Disconnected');
+        if(firebase.auth().currentUser!==user||window.staffRole!=='admin')return;
+        applyCloudSnapshot(snap);
+        status.textContent='Last checked '+new Date().toLocaleTimeString('en-GB')+' · '+document.getElementById('totalCount').textContent+' admissions · Auto refresh every 2 min';
+      }catch{
+        status.textContent='Refresh failed. Check your connection and tap Refresh to retry.';
+      }finally{
+        clearTimeout(timeout);
+        lastCheck=start;
+        await new Promise(resolve=>setTimeout(resolve,Math.max(0,550-(Date.now()-start))));
+        checking=false;
+        setRefreshState('Refresh',false);
+        schedule();
+      }
+    }
+    btnRefresh.addEventListener('click',check);
+    document.addEventListener('visibilitychange',schedule);
+    window.addEventListener('online',()=>{lastCheck=0;schedule()});
+    new MutationObserver(schedule).observe(section,{attributes:true,attributeFilter:['hidden']});
+    schedule();
   }
+
 
   const btnClose = document.getElementById("btnClose");
   if (btnClose) btnClose.addEventListener("click", closeModal);

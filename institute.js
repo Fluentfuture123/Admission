@@ -377,6 +377,104 @@ root.onchange=e=>{
   render();
 };
 root.oninput=e=>{if(e.target.name==='lookup'){lookup=e.target.value;applyLookup();return}if(e.target.name==='studentSearch'){studentSearch=e.target.value;$('#rosterList').innerHTML=rosterList()}if(e.target.name==='query'){query=e.target.value;$('#events').innerHTML=events()}};
+function verifyReceipt(){
+ modal('Verify receipt',row(btn('Scan QR','scanFee','','btn-export'),btn('Choose QR photo','photoFee'))+
+ '<input hidden type="file" accept="image/*" id="feePhoto"><div id="feeReader"></div>'+
+ '<p role="status" id="feeHint">Scan a receipt to check it, or a student card to find receipts.</p>'+
+ field('Receipt number or ID','code','','text','required autocomplete="off" maxlength="512"'),async d=>{
+   await stop();
+   if(!alive())return;
+   const code=d.code.trim();
+   if(!code)throw Error('Enter a receipt number.');
+   hint.textContent='Checking records…';
+   const source=await academy('view');
+   if(!alive())return;
+   const fees=entries(source.fees);
+   const exact=fees.find(([id])=>id===code);
+   const hits=exact?[exact]:fees.filter(([id,x])=>String(numberFor(id,x)).toUpperCase()===code.toUpperCase());
+   function show([id,x]){
+    modal('Receipt on file',badge('Recorded')+'<h3>'+esc(numberFor(id,x))+'</h3><p>'+esc(x.studentName)+' · '+esc(x.date)+'</p><p>'+cash(x.amountPaid)+' · '+esc(x.paymentMode)+'</p><p>Balance '+cash(x.balanceAfter)+'</p>');
+   }
+   if(hits.length===1)return show(hits[0]);
+   hint.textContent='Scan again or enter a receipt number.';
+   if(hits.length)throw Error('Multiple matches. Scan the original receipt QR.');
+   const student=identify(code,entries(source.students));
+   if(!student)throw Error('No matching receipt or student ID.');
+   const list=fees.filter(([,x])=>x.studentId===student[0]).sort((a,b)=>String(b[1].date).localeCompare(String(a[1].date)));
+   modal('Student receipts','<h3>'+esc(student[1].name)+'</h3>'+(list.length?'<p>Select a receipt to check its details.</p>'+list.map(([id,x],n)=>row(btn(numberFor(id,x)+' · '+x.date+' · '+cash(x.amountPaid),'feeDetails',n))).join(''):'<p>No receipts on file.</p>'));
+   dialog.querySelectorAll('[data-act=feeDetails]').forEach(b=>b.onclick=()=>show(list[Number(b.dataset.id)]));
+ },'Check record');
+ const form=dialog.querySelector('form'),get=q=>form.querySelector(q);
+ const hint=get('#feeHint'),scan=get('[data-act=scanFee]'),photo=get('[data-act=photoFee]'),file=get('#feePhoto');
+ const alive=()=>dialog.open&&form.isConnected;
+ let reader,version=0,closing=Promise.resolve();
+ function stop(){
+   ++version;
+   const old=reader;reader=null;
+   scan.textContent='Scan QR';
+   closing=closing.then(async()=>{
+     if(old?.isScanning)await old.stop();
+     if(old&&form.isConnected)old.clear();
+   }).catch(()=>get('#feeReader').querySelectorAll('video').forEach(v=>v.srcObject?.getTracks().forEach(t=>t.stop())));
+   return closing;
+ }
+ const hide=()=>{if(document.hidden&&reader){stop();hint.textContent='Camera paused. Tap Scan QR to restart.'}};
+ document.addEventListener('visibilitychange',hide);
+ dialog.addEventListener('close',()=>{document.removeEventListener('visibilitychange',hide);stop()},{once:true});
+ async function read(image){
+   if(get('.modal-footer .btn-export').disabled)return;
+   scan.disabled=photo.disabled=true;
+   const stopped=stop(),key=version;
+   const valid=()=>alive()&&version===key;
+   try{
+     await stopped;
+     hint.textContent=image?'Reading photo…':'Allow camera access, then point at the QR. If needed, turn the code sideways.';
+     await load('Html5Qrcode','scanner.min.js?v=238');
+     if(!valid())return;
+     const qr=reader=new Html5Qrcode('feeReader',{formatsToSupport:[0],verbose:false});
+     const found=value=>{
+       if(!valid())return;
+       ++version;
+       if(!value.trim()||value.length>512){stop();hint.textContent='Invalid QR. Try another.';return}
+       form.elements.code.value=value.trim();
+       form.requestSubmit();
+     };
+     if(image){
+       let value;
+       try{value=await qr.scanFile(image,false)}
+       catch{
+         if(!valid())return;
+         // Retry at a different angle for QR patterns missed in the first pass.
+         const bitmap=await createImageBitmap(image);
+         const canvas=document.createElement('canvas');
+         const scale=Math.min(1,2000/Math.max(bitmap.width,bitmap.height));
+         canvas.width=Math.round(bitmap.height*scale);
+         canvas.height=Math.round(bitmap.width*scale);
+         const ctx=canvas.getContext('2d');
+         ctx.translate(canvas.width,0);
+         ctx.rotate(Math.PI/2);
+         ctx.drawImage(bitmap,0,0,canvas.height,canvas.width);
+         bitmap.close();
+         const blob=await new Promise(resolve=>canvas.toBlob(resolve));
+         if(!valid())return;
+         value=await qr.scanFile(new File([blob],'retry.png',{type:'image/png'}),false);
+       }
+       found(value);
+     }
+     else{
+       await qr.start({facingMode:'environment'},{fps:10},found);
+       if(!valid()){if(qr.isScanning&&reader!==qr)await qr.stop();return}
+       scan.textContent='Stop camera';
+     }
+   }catch{
+     if(valid()){await stop();hint.textContent=image?'Cannot read QR. Try a clearer photo.':'Camera unavailable. Allow camera access, choose a photo or type the receipt number.'}
+   }finally{scan.disabled=photo.disabled=false}
+ }
+ scan.onclick=()=>{if(reader){stop();hint.textContent='Camera stopped.'}else read()};
+ photo.onclick=()=>{stop();file.click()};
+ file.onchange=()=>{const image=file.files[0];file.value='';if(image)read(image)};
+}
+
 async function action(a,id){
   const s=data.students?.[id],c=data.classes?.[cid];
   switch(a){
@@ -451,17 +549,7 @@ async function action(a,id){
         await receipt(result.id,result.record,d.format==='80 mm');
       },'Collect & print');break;
     }
-    case 'lookupReceipt':{
-      modal('Verify receipt',field('Receipt number or scanned ID','code'),async d=>{
-        const source=await academy('view'),code=d.code.trim();
-        const matches=entries(source.fees).filter(([key,item])=>key===code||numberFor(key,item).toUpperCase()===code.toUpperCase());
-        if(matches.length>1)throw Error('Use the full ID from the QR code.');
-        const i=matches[0]?.[0];
-        if(!Object.hasOwn(source.fees||{},i))throw Error('No matching receipt');
-        const x=source.fees[i];
-        modal('Receipt on file',badge('Recorded')+'<p>'+esc(x.studentName)+' · '+esc(x.date)+'</p><p>'+cash(x.amountPaid)+' · '+esc(x.paymentMode)+'</p><p>Balance '+cash(x.balanceAfter)+'</p><small>'+esc(numberFor(i,x))+'</small>');
-      },'Check record');break;
-    }
+    case 'lookupReceipt':verifyReceipt();break;
     case 'receipt':case 'thermal':await receipt(id,{...data.fees[id],className:data.fees[id].className||className(data.fees[id].classId)},a==='thermal');break;
     case 'exam':exam(id);break;
     case 'issue':case 'customCert':{
