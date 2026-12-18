@@ -268,7 +268,7 @@ function authMessage(err) {
   const code=err?.code;
   const messages={
     'auth/operation-not-allowed':'Email/Password sign-in is disabled. Please contact the academy.',
-    'auth/admin-denied':'Admin access not confirmed. Use an authorized admin account.',
+    'auth/admin-denied':'Signed in, but admin access was not confirmed. Check the admin UID and rules.',
     'auth/user-disabled':'This account is disabled. Contact the academy.',
     'auth/network-request-failed':'Check your internet connection and try again.',
     'auth/too-many-requests':'Too many attempts. Wait before trying again.',
@@ -433,11 +433,11 @@ if(googleBtn)googleBtn.onclick=async()=>{
 async function verifyAdmin(user){
   let timer;
   try{
-    const snapshot=await Promise.race([
-      firebase.database().ref('admin_uid').once('value'),
+    await Promise.race([
+      adminRecord(user),
       new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),12000)})
     ]);
-    if(!user||auth.currentUser?.uid!==user.uid||snapshot.val()!==user.uid)throw Error('denied');
+    if(!user||auth.currentUser?.uid!==user.uid)throw Error('denied');
   }catch(err){
     await auth.signOut().catch(()=>{});
     throw Object.assign(Error('Access check failed'),{code:err.message==='timeout'?'auth/network-request-failed':'auth/admin-denied'});
@@ -479,4 +479,19 @@ function offerPassword(user){
     };
     dlg.showModal();
   });
+}
+
+async function adminRecord(user){
+  const primary=firebase.database().ref('admin_uid');
+  try{
+    if((await primary.once('value')).val()===user.uid)return primary;
+  }catch(e){
+    if(!/permission[_ ]denied/i.test(e.code||e.message))throw e;
+  }
+  const token=await user.getIdTokenResult();
+  if(token.signInProvider==='password'){
+    const secondary=firebase.database().ref('admin_password_uid');
+    if((await secondary.once('value')).val()===user.uid)return secondary;
+  }
+  throw Error('denied');
 }

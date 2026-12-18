@@ -892,7 +892,7 @@ async function initAuthGuard(){
  try{await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)}
  catch{clearTimeout(authTimeout);authProblem('Enable site storage in this browser, then retry.');return}
  let activeUid=null;
- auth.onAuthStateChanged(user=>{
+ auth.onAuthStateChanged(async user=>{
   if(!user){
     window.ffStopAlerts?.();
     if(location.hash==='#requests')try{sessionStorage.setItem('ff-open-requests','1')}catch{}
@@ -903,7 +903,15 @@ async function initAuthGuard(){
   if(activeUid&&activeUid!==user.uid){location.reload();return}
   activeUid=user.uid;
   const denied=()=>{document.body.textContent="No staff role assigned. Contact the administrator."; firebase.auth().signOut()};
-  db.ref('admin_uid').on('value',snap=>{
+  let record;
+  try{record=await adminRecord(user)}
+  catch(e){
+    if(auth.currentUser?.uid!==user.uid)return;
+    if(e.message==='denied'||/permission[_ ]denied/i.test(e.code||e.message)){denied();return}
+    clearTimeout(authTimeout);authProblem('Unable to check permissions. Check your connection and retry.');return;
+  }
+  if(auth.currentUser?.uid!==user.uid)return;
+  record.on('value',snap=>{
    const role=snap.val()===user.uid?'admin':null;
    if(!['admin','accountant','teacher'].includes(role))return denied();
    if(window.staffRole && staffRole!==role)return location.reload();
@@ -1024,3 +1032,18 @@ document.addEventListener("DOMContentLoaded", () => {
   // Initial render (will be updated by Cloud sync)
   renderSubmissions();
 });
+
+async function adminRecord(user){
+  const primary=firebase.database().ref('admin_uid');
+  try{
+    if((await primary.once('value')).val()===user.uid)return primary;
+  }catch(e){
+    if(!/permission[_ ]denied/i.test(e.code||e.message))throw e;
+  }
+  const token=await user.getIdTokenResult();
+  if(token.signInProvider==='password'){
+    const secondary=firebase.database().ref('admin_password_uid');
+    if((await secondary.once('value')).val()===user.uid)return secondary;
+  }
+  throw Error('denied');
+}
