@@ -1,7 +1,7 @@
 (() => {
 const appConfig = {
   apiKey: "AIzaSyAXTPxNngR3i6wwJv6kfNqJn6jrjKLQgHk",
-  authDomain: "fluent-future-academy.firebaseapp.com",
+  authDomain: window.ffAcademyDomain === true ? "auth.fluentfuture.edu.lk" : "fluent-future-academy.firebaseapp.com",
   projectId: "fluent-future-academy",
   storageBucket: "fluent-future-academy.firebasestorage.app",
   messagingSenderId: "228748850828",
@@ -16,7 +16,7 @@ let app,auth,active='',ready=false;
 const timeout=setTimeout(()=>failure({code:'timeout'}),15000);
 retry.onclick=()=>location.reload();
 const messages={
- 'auth/unauthorized-domain':'Add fluentfuture.edu.lk to Firebase Authentication → Authorized domains.',
+ 'auth/unauthorized-domain':'Please sign in at fluentfuture.edu.lk or contact the academy.',
  'auth/operation-not-allowed':'Google sign-in is not enabled yet. Please contact the academy.',
  'auth/popup-blocked':'Allow pop-ups or open this page directly in Chrome, Edge or Safari.',
  'auth/popup-closed-by-user':'Sign-in cancelled. You can try again.',

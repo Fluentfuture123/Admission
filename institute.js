@@ -289,7 +289,7 @@ function events(){
   return table(['Time','Action','Type','ID','Details','By'],rows.filter(xs=>!query||compact(xs.join(' ')).includes(compact(query))||people.some(i=>compact(xs[3])===i||compact(xs[4]).startsWith(i))).map(xs=>xs.map(esc)),'Audit');
 }
 const pages={Overview:summary,Students:directory,Classes:classPage,Timetable:timetable,Attendance:attendance,Fees:fees,Gradebook:academics,Certificates:academics,'Audit logs':logs};
-import {startReview,mountReview} from './review.js?v=24';
+import {startReview,mountReview} from './review.js?v=26';
 function render(){
   const screen=tab+'|'+current;
   if(screen!==lastScreen){

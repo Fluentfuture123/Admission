@@ -7,15 +7,19 @@ const state=(k,r)=>r.status==='approved'&&(!left[k]||r.expires<=now())?(left[k]?
 const btn=(op,text,cls='')=>'<button type="button" class="'+cls+'" data-do="'+op+'">'+text+'</button>';
 const opt=(k,v)=>'<option value="'+k+'">'+v+'</option>';
 const tell=t=>{if($('#arMsg'))$('#arMsg').textContent=t};
+function selectValue(id,value){
+ const el=$(id); if(!el||el.value===value)return;
+ el.value=value; el.dispatchEvent(new Event('change'));
+}
 function sync(){
  const n=Object.values(records).filter(x=>x.status==='pending').length;
  const note=$('#pendingNotice');
  if(!note)return;
  note.hidden=!n&&!problem;
  note.innerHTML=problem?esc(problem):'<strong>'+n+' pending admission request'+(n===1?'':'s')+'</strong>'+btn('review','Review now','yes');
- note.onclick=()=>{filter='pending';query='';openRequests();if($('#arFilter')){$('#arFilter').value=filter;$('#arSearch').value='';rows()}};
+ note.onclick=()=>{filter='pending';query='';openRequests();if($('#arFilter')){selectValue('#arFilter',filter);$('#arSearch').value='';rows()}};
  if($('#arList')){
-  $('#arMode').value=mode;
+  selectValue('#arMode',mode);
   $('#arInvites').hidden=mode!=='invite';
   if(document.activeElement!==$('#arService'))$('#arService').value=service;
   rows();
@@ -82,13 +86,13 @@ async function act(b){
 }
 export function mountReview(root){
  if($('#arList'))return sync();
- root.innerHTML='<section class="aa"><h2>Admission access</h2><div class="line"><label>Admission mode<select id="arMode">'+opt('approval','Approval required')+opt('public','Public · Google sign-in')+opt('invite','Invitation only')+opt('closed','Closed')+'</select></label>'+btn('mode','Save mode','yes')+'</div><p>Approvals apply in Approval mode. Blocking overrides all modes. Unblocking returns the request to Pending.</p>'+
+ root.innerHTML='<section class="aa"><h2>Admission access</h2><div class="modeLine"><label>Admission mode<select id="arMode" class="edit-input">'+opt('approval','Approval required')+opt('public','Public · Google sign-in')+opt('invite','Invitation only')+opt('closed','Closed')+'</select></label>'+btn('mode','Save mode','yes')+'</div><p>Approvals apply in Approval mode. Blocking overrides all modes. Unblocking returns the request to Pending.</p>'+
  '<section id="arInvites">'+btn('issue','Generate invitation','yes')+' '+btn('copy','Copy latest code')+'<p id="arNew" class="ticket">'+esc(code)+'</p><div id="arCodes"></div></section>'+
  '<details><summary>Install admin app &amp; notifications</summary><p>Install on this phone first. Open the installed app and sign in. On iPhone, use Safari → Share → Add to Home Screen.</p>'+btn('install','Install admin app')+'<label>Notification Worker URL<input id="arService" type="url" autocomplete="off"></label><div class="line">'+btn('service','Save URL')+btn('enable','Enable notifications','yes')+btn('disable','Turn off on this device')+'</div><p id="pushStatus" role="status"></p></details>'+
- '<p role="status" id="arMsg"></p><div class="line"><label>Find a parent<input id="arSearch" type="search" placeholder="Name, phone or email"></label><label>Status<select id="arFilter">'+['pending','approved','rejected','blocked','used','expired','all'].map(x=>opt(x,x[0].toUpperCase()+x.slice(1))).join('')+'</select></label></div><div id="arList"></div></section>';
+ '<p role="status" id="arMsg"></p><div class="line"><label>Find a parent<input id="arSearch" type="search" placeholder="Name, phone or email"></label><label>Status<select id="arFilter" class="edit-input">'+['pending','approved','rejected','blocked','used','expired','all'].map(x=>opt(x,x[0].toUpperCase()+x.slice(1))).join('')+'</select></label></div><div id="arList"></div></section>';
  const host=root.querySelector('.aa');
  try{if(localStorage.getItem('ff-admin-alert-id'))$('#pushStatus').textContent='Alerts are set up on this device.'}catch{}
- $('#arSearch').value=query;$('#arFilter').value=filter;
+ $('#arSearch').value=query;selectValue('#arFilter',filter);
  $('#arSearch').oninput=e=>{query=e.target.value.trim();rows()};
  $('#arFilter').onchange=e=>{filter=e.target.value;rows()};
  host.onclick=async e=>{

@@ -1,0 +1,42 @@
+FLUENT FUTURE ACADEMY   |   v26
+
+1. இப்போது செய்ய வேண்டியது
+
+முந்தைய v24 approval + admin PWA மற்றும் v25.1 login பயன்படுத்தும் site-க்கான update இது.
+முழு ZIP-ஐயும் upload செய்ய வேண்டாம். தற்போதைய GitHub commit-ஐ குறித்துவையுங்கள்.
+https://github.com/Fluentfuture123/Admission → main → Add file → Upload files.
+GitHub folder உள்ளே இருக்கும் files மட்டும் index.html இருக்கும் இடத்தில் upload செய்து Commit செய்யுங்கள். GitHub என்ற folder-ஐ உருவாக்க வேண்டாம்.
+Deployment முடிந்ததும் Ctrl + Shift + R அழுத்துங்கள். Mobile app-ஐ மூடித் திறக்கவும்.
+Database Rules, admin_uid, Push Worker, D1 அல்லது existing student data மாற்ற வேண்டாம்.
+
+2. Admin email மற்றும் Google இரண்டையும் பயன்படுத்த
+
+https://console.firebase.google.com/project/fluent-future-academy/authentication/providers
+Authentication → Sign-in method. Email/Password மற்றும் Google இரண்டையும் Enable செய்யுங்கள். Email link மட்டும் Enable செய்வது போதாது.
+ஏற்கெனவே Login ஆகியிருந்தால் Sign out செய்யுங்கள்.
+https://fluentfuture.edu.lk/admin.html → Continue with Google → அதே பழைய Admin Google account.
+Admin UID பொருந்தி Google மட்டும் இணைந்த account என்றால் Add email sign-in திரை வரும்.
+Google password-ஐ இங்கே கொடுக்க வேண்டாம். Academy-க்கு தனியாக புதிய password இரண்டு முறை கொடுத்து Save password & continue அழுத்துங்கள்.
+அடுத்து Sign out செய்து அதே Admin email மற்றும் புதிய password மூலம் Sign in with email தேர்வு செய்யலாம்.
+ஏற்கெனவே password இணைந்திருந்தால் setup கேட்காது. Password மறந்தால் admin email கொடுத்து Forgot password? அழுத்துங்கள்.
+தனி Firebase user உருவாக்கவோ பழைய admin user-ஐ நீக்கவோ வேண்டாம். Password, OTP, reset link யாருக்கும் அனுப்ப வேண்டாம்.
+
+3. Google Login-ல் Academy பெயர் மற்றும் முகவரி
+
+Google Auth Platform → Branding → App name → Fluent Future Academy. Academy support email மற்றும் logo சேர்த்து Save செய்யவும். Google verification கேட்டால் முடிக்க வேண்டும்.
+https://console.cloud.google.com/auth/branding?project=fluent-future-academy
+
+Google popup-ல் இப்போது உள்ள firebaseapp.com முகவரியை மாற்ற கீழே உள்ள setup தேவை. இது முடியும் முன் After-Domain-Setup folder file-ஐ upload செய்யாதீர்கள்.
+
+A. அதே fluent-future-academy Firebase project → Hosting (classic Hosting) → அதே default site → Add custom domain → auth.fluentfuture.edu.lk மட்டும் சேர்க்கவும். Redirect option வேண்டாம்.
+B. தற்போது DNS நிர்வகிக்கும் provider-ல் wizard காட்டும் பெயர் மற்றும் மதிப்புகளை மட்டும் சேர்க்கவும். Cloudflare DNS பயன்படுத்தினால் auth record-க்கு DNS only வைக்கவும். Website-ன் பழைய GitHub A records, nameservers மற்றும் CNAME-ஐ நீக்க வேண்டாம். ஏற்கெனவே root TXT records இருந்தால் அவற்றை மாற்றாமல் verification record சேர்க்கவும்.
+C. Hosting-ல் domain Connected என்றும் HTTPS certificate தயாராகவும் ஆன பிறகு Firebase Authentication → Settings → Authorized domains-ல் auth.fluentfuture.edu.lk சேர்க்கவும். fluentfuture.edu.lk மற்றும் பழைய default domains இருக்கட்டும்.
+D. https://console.cloud.google.com/auth/clients?project=fluent-future-academy
+அதே project-ல் Google sign-in பயன்படுத்தும் existing Web OAuth client-ஐத் திறக்கவும். Authorized redirect URIs-ல் கீழே உள்ள URL-ஐ கூடுதலாக சேர்த்து Save செய்யவும். பழைய URI-ஐ நீக்க வேண்டாம்.
+https://auth.fluentfuture.edu.lk/__/auth/handler
+E. ஏற்கெனவே Cloudflare ff-security-headers Worker route பயன்படுத்தினால் மட்டும் Cloudflare/security-worker.js-ஐ அந்த Worker-ல் Deploy செய்யவும். ff-parent-alerts Worker-ல் இதைப் போடக் கூடாது.
+F. இப்போது After-Domain-Setup folder உள்ளே இருக்கும் auth-domain.js மட்டும் GitHub root-ல் முந்தைய auth-domain.js-க்கு பதிலாக upload செய்யவும். இதற்குப் பிறகே branded domain பயன்படுத்தப்படும். Parent மற்றும் Admin Google login இரண்டையும் சோதிக்கவும்.
+G. பிரச்சினை வந்தால் GitHub folder-ல் இருக்கும் முதல் auth-domain.js-ஐ மீண்டும் root-ல் போடுங்கள். Refresh செய்து பார்க்கவும். Google-ன் சொந்த sign-in முகவரிகள், பாதுகாப்புக் குறிப்புகள் மற்றும் browser UI இயல்பாகத் தெரியும்.
+
+https://firebase.google.com/docs/auth/web/google-signin
+https://firebase.google.com/docs/hosting/custom-domain

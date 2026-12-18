@@ -1,0 +1,11 @@
+/* Match the zero heading margins already used on the About page. */
+body > header.header > :is(h1,p){margin:0;padding:0}
+@media (max-width:768px){
+ body > header.header > h1{font-size:clamp(24px,7vw,32px);line-height:1.2}
+ body > header.header > p{font-size:16px}
+}
+@media (max-width:480px){
+ body > header.header{padding:30px 10px}
+ body > header.header > p{font-size:15px}
+}
+.about-box .teacher-card img.teacher-img.academy-mark{object-fit:contain;background:white;box-sizing:border-box;padding:5px}

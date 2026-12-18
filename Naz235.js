@@ -7,7 +7,7 @@
 const appConfig = {
   databaseURL:"https://fluent-future-academy-default-rtdb.asia-southeast1.firebasedatabase.app",
   apiKey: "AIzaSyAXTPxNngR3i6wwJv6kfNqJn6jrjKLQgHk",
-  authDomain: "fluent-future-academy.firebaseapp.com",
+  authDomain: window.ffAcademyDomain === true ? "auth.fluentfuture.edu.lk" : "fluent-future-academy.firebaseapp.com",
   projectId: "fluent-future-academy",
   storageBucket: "fluent-future-academy.firebasestorage.app",
   messagingSenderId: "228748850828",
@@ -201,7 +201,8 @@ function handleLogin(e) {
   setLoading(true);
   auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)
     .then(()=>auth.signInWithEmailAndPassword(email,password))
-    .then(()=>{
+    .then(async result=>{
+      await verifyAdmin(result.user);
       passwordInput.value="";
       try {saveRememberedEmail(email)} catch {}
       showSuccessAnimation();
@@ -256,7 +257,7 @@ function setLoading(loading) {
     loginBtn.classList.add("ff-spin");
   } else {
     loginBtn.classList.remove("loading");
-    loginBtn.querySelector('.btn-text').textContent = "Sign In";
+    loginBtn.querySelector('.btn-text').textContent = "Sign in with email";
     FFIcons.set(loginBtn.querySelector('.btn-icon'), 'arrow-right');
     loginBtn.classList.remove("ff-spin");
   }
@@ -266,14 +267,15 @@ const credentialErrors=new Set(['auth/wrong-password','auth/user-not-found','aut
 function authMessage(err) {
   const code=err?.code;
   const messages={
-    'auth/operation-not-allowed':'Email/Password sign-in is disabled. Check Firebase Authentication settings.',
+    'auth/operation-not-allowed':'Email/Password sign-in is disabled. Please contact the academy.',
+    'auth/admin-denied':'Admin access not confirmed. Use an authorized admin account.',
     'auth/user-disabled':'This account is disabled. Contact the academy.',
     'auth/network-request-failed':'Check your internet connection and try again.',
     'auth/too-many-requests':'Too many attempts. Wait before trying again.',
     'auth/web-storage-unsupported':'Allow site storage in your browser, then reload.',
     'auth/invalid-email':'Check the admin email address.',
-    'auth/unauthorized-domain':'Check the authorized domains in Firebase.',
-    'auth/invalid-api-key':'Check the Firebase web configuration.'
+    'auth/unauthorized-domain':'Use the official academy website.',
+    'auth/invalid-api-key':'Please contact the academy.'
   };
   return messages[code] || 'Unable to complete the request. '+(/^auth\/[a-z-]+$/.test(code)?code:'Please reload and try again.');
 }
@@ -407,14 +409,13 @@ if(googleBtn)googleBtn.onclick=async()=>{
   setLoading(true);
   const provider=new firebase.auth.GoogleAuthProvider();
   provider.setCustomParameters({prompt:'select_account'});
-  let signed=false,timer;
+  let signed=false;
   try{
     const result=await auth.signInWithPopup(provider);
     signed=true;
-    const snapshot=await Promise.race([firebase.database().ref('admin_uid').once('value'),
-      new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),12000)})]);
-    if(snapshot.val()!==result.user.uid)throw Error('denied');
+    await verifyAdmin(result.user);
     passwordInput.value='';
+    await offerPassword(result.user);
     showSuccessAnimation();
   }catch(error){
     if(signed)await auth.signOut().catch(()=>{});
@@ -424,8 +425,58 @@ if(googleBtn)googleBtn.onclick=async()=>{
       'auth/popup-closed-by-user':'Google sign-in cancelled.',
       'auth/popup-blocked':'Allow pop-ups and try again in Chrome or Safari.',
       'auth/account-exists-with-different-credential':'Use your original admin sign-in method.',
-      'auth/operation-not-allowed':'Google sign-in is disabled in Firebase.'
+      'auth/operation-not-allowed':'Google sign-in is unavailable. Please contact the academy.'
     }[error.code];
-    showToast(signed ? (error.message==='timeout'?'Could not verify admin access. Check your connection.':'Admin access not confirmed. Check your admin account and Firebase permissions.') : message||authMessage(error),'error');
-  }finally{clearTimeout(timer)}
+    showToast(message||authMessage(error),'error');
+  }
 };
+async function verifyAdmin(user){
+  let timer;
+  try{
+    const snapshot=await Promise.race([
+      firebase.database().ref('admin_uid').once('value'),
+      new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),12000)})
+    ]);
+    if(!user||auth.currentUser?.uid!==user.uid||snapshot.val()!==user.uid)throw Error('denied');
+  }catch(err){
+    await auth.signOut().catch(()=>{});
+    throw Object.assign(Error('Access check failed'),{code:err.message==='timeout'?'auth/network-request-failed':'auth/admin-denied'});
+  }finally{clearTimeout(timer)}
+}
+function offerPassword(user){
+  const dlg=document.getElementById('passwordSetup');
+  if(!dlg?.showModal||!user.email||!user.emailVerified||user.providerData.some(x=>x.providerId==='password'))return;
+  return new Promise(resolve=>{
+    const form=document.getElementById('setupForm'),save=document.getElementById('setupSave'),skip=document.getElementById('setupSkip');
+    const first=document.getElementById('setupSecret'),second=document.getElementById('setupConfirm'),msg=document.getElementById('setupStatus');
+    document.getElementById('setupAddress').value=user.email;
+    dlg.oncancel=e=>{if(save.disabled)e.preventDefault()};
+    dlg.onclose=()=>{form.reset();form.onsubmit=null;resolve()};
+    skip.onclick=()=>dlg.close();
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      if(save.disabled)return;
+      if(first.value!==second.value){msg.textContent='Both passwords must match.';second.focus();return}
+      save.disabled=skip.disabled=true;
+      msg.textContent='Saving…';
+      try{
+        if(auth.currentUser?.uid!==user.uid)throw {code:'auth/admin-denied'};
+        const credential=firebase.auth.EmailAuthProvider.credential(user.email,first.value);
+        await user.linkWithCredential(credential);
+        msg.textContent='';
+        dlg.close();
+        showToast('Email and Google sign-in are ready.','success');
+      }catch(err){
+        msg.textContent=({
+          'auth/provider-already-linked':'Password sign-in is already linked. Use Forgot password if needed.',
+          'auth/email-already-in-use':'That email is linked elsewhere. Contact the academy.',
+          'auth/credential-already-in-use':'That email is linked elsewhere. Contact the academy.',
+          'auth/weak-password':'Use a stronger password with mixed case, numbers and a symbol.',
+          'auth/password-does-not-meet-requirements':'Choose a stronger password with mixed case, numbers and a symbol.',
+          'auth/requires-recent-login':'Please sign out and sign in again with Google.'
+        })[err.code]||authMessage(err);
+      }finally{save.disabled=skip.disabled=false}
+    };
+    dlg.showModal();
+  });
+}

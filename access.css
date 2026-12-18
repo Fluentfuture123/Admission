@@ -28,3 +28,13 @@
 .aa #arList td .line>label{text-align:left}
 .aa #arList td .line button.yes{grid-column:1/-1}
 @media(max-width:740px){.aa #arList td.tools{display:block}.aa #arList td.tools:before{display:none}.aa #arList td .line{min-width:0;grid-template-columns:repeat(2,minmax(0,1fr))}.aa #arList td .line button{padding-inline:6px}}
+
+.aa .modeLine{display:grid;grid-template-columns:minmax(0,1fr) minmax(132px,auto);align-items:end;gap:12px}
+.aa .modeLine label{min-width:0}
+.aa .modeLine :is(select,button),.aa #arFilter-picker{height:50px;min-height:50px;margin:0;box-sizing:border-box}
+.aa .modeLine [data-do=mode]{padding:0 24px;border-radius:12px;font-weight:650;white-space:nowrap}
+.aa .ffChoice.edit-input{min-width:0}
+@media(max-width:560px){
+ .aa .modeLine{grid-template-columns:minmax(0,1fr);gap:10px}
+ .aa .modeLine [data-do=mode]{width:100%}
+}

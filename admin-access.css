@@ -1,0 +1,20 @@
+#adminGoogle{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;background:#fff;color:#1f1f1f;border:1px solid #747775;border-radius:28px;font:500 15px Arial,sans-serif;min-height:48px;width:100%;padding:10px;cursor:pointer}
+#adminGoogle:disabled{opacity:.55}
+#adminGoogle:hover{background:#f1f7ff}
+.ffOr{display:flex;align-items:center;justify-content:center;gap:12px;margin:14px auto;color:var(--text-secondary);font-size:13px}
+.ffOr:before,.ffOr:after{content:"";flex:1;height:1px;background:#97adc755}
+#passwordSetup{width:min(425px,93vw);border:0;margin:auto;padding:0;border-radius:24px;color:#1e3853;background:white;box-shadow:0 20px 70px #05255144;max-height:92dvh;overflow:auto}
+#passwordSetup::backdrop{background:#09284388;backdrop-filter:blur(5px)}
+#setupForm{padding:clamp(18px,5vw,30px);display:grid;gap:14px;font:500 15px/1.5 Inter,system-ui}
+#setupForm :is(input,button){border:1px solid #c9dfef;border-radius:12px;padding:12px 14px;font:inherit;width:100%;min-width:0}
+#setupForm label{font-weight:600;display:grid;gap:5px;min-width:0}
+#setupForm input{font-size:16px;color:#183b58;background:#f6fbff;font-weight:400}
+#setupForm input:focus{outline:2px solid #2385d7}
+#setupForm small{color:#536677}
+#setupStatus{color:#a33232}
+#setupStatus:empty{display:none}
+#setupForm button{cursor:pointer;font-weight:650;border:0}
+#setupSave{background:linear-gradient(120deg,#418f43,#288442);color:white}
+#setupSkip{background:#edf6ff;color:#145b9e}
+#setupForm button:disabled{opacity:.6}
+@media(max-height:790px){body:has(#loginCard){align-items:flex-start;overflow-y:auto}.card-front .logo-section{margin-bottom:20px}}
