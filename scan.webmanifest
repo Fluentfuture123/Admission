@@ -1,0 +1,13 @@
+{
+ "id":"/scan.html","name":"Fluent Future Scan","short_name":"FF Scan",
+ "description":"Scan student ID QR codes to mark attendance instantly.",
+ "start_url":"/scan.html","scope":"/scan","display":"standalone","orientation":"portrait",
+ "background_color":"#0f2a43","theme_color":"#0f2a43","categories":["education","productivity"],
+ "icons":[
+  {"src":"scan-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+  {"src":"scan-512.png","sizes":"512x512","type":"image/png","purpose":"any"},
+  {"src":"scan-maskable-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+ ],
+ "related_applications":[{"platform":"webapp","url":"https://fluentfuture.edu.lk/scan.webmanifest"}],
+ "prefer_related_applications":false
+}

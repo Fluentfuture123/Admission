@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'; form-action 'none'; script-src 'self' https://*.firebaseio.com https://*.firebasedatabase.app https://apis.google.com; script-src-attr 'none'; worker-src 'self' blob:">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f2a43">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="FF Scan">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>FF Scan — Fluent Future</title>
+  <link href="inter.css" rel="stylesheet">
+  <link rel="icon" type="image/png" href="IMG/logo.jpeg">
+  <link rel="manifest" href="scan.webmanifest">
+  <link rel="apple-touch-icon" href="scan-192.png">
+  <link rel="stylesheet" href="scan.css?v=1">
+  <base target="_self">
+</head>
+<body>
+  <div id="boot" class="boot" role="status">Starting…</div>
+
+  <!-- Sign in -->
+  <section id="login" class="login" hidden>
+    <img src="scan-192.png" alt="" width="72" height="72">
+    <h1>FF Scan</h1>
+    <p>Sign in with your academy admin account.</p>
+    <form id="loginForm" method="post" target="_self" autocomplete="on">
+      <label>Email<input id="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+      <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
+      <button type="submit" class="primary" id="loginBtn">Sign in</button>
+    </form>
+    <div class="or">or</div>
+    <button type="button" id="googleBtn" class="google">Continue with Google</button>
+    <p id="loginMsg" class="msg" role="alert"></p>
+  </section>
+
+  <!-- Scanner -->
+  <div id="app" class="app" hidden>
+    <header class="top">
+      <img src="scan-192.png" alt="" width="34" height="34">
+      <div class="title"><b>FF Scan</b><small id="dateLabel"></small></div>
+      <span class="chip" id="countChip" aria-live="polite">0 today</span>
+      <span class="chip warn" id="queueChip" hidden>0 waiting</span>
+      <details class="menu">
+        <summary aria-label="Menu">⋯</summary>
+        <div class="menuBody">
+          <label class="check"><input type="checkbox" id="soundToggle" checked> Sound</label>
+          <button type="button" id="logoutBtn">Sign out</button>
+        </div>
+      </details>
+    </header>
+
+    <section class="cam" aria-label="Camera">
+      <div id="reader"></div>
+      <div class="aim" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div class="flash" id="flash" aria-hidden="true"></div>
+      <div class="camBar">
+        <button type="button" id="torchBtn" hidden aria-pressed="false">Light</button>
+        <button type="button" id="flipBtn">Flip</button>
+      </div>
+      <div class="camState" id="camState" role="status">Starting camera…</div>
+      <button type="button" id="camStart" class="primary camRetry" hidden>Start camera</button>
+    </section>
+
+    <section id="result" class="result idle" role="status" aria-live="polite">
+      <div class="avatar" id="avatar"></div>
+      <div class="who"><b id="rName">Ready to scan</b><span id="rMeta">Hold a student ID in front of the camera.</span></div>
+      <div class="verdict" id="rVerdict"></div>
+    </section>
+
+    <div class="classRow">
+      <label>Class
+        <select id="classSel"><option value="">Auto — each student’s own class</option></select>
+      </label>
+    </div>
+
+    <form id="manualForm" class="manual" method="post" target="_self" autocomplete="off">
+      <input id="manual" type="text" placeholder="Admission no. (if QR won’t scan)" autocapitalize="characters" enterkeyhint="done">
+      <button type="submit" class="primary">Mark present</button>
+    </form>
+
+    <section class="recent" aria-label="Recent scans">
+      <h2>Recent</h2>
+      <ul id="recent"></ul>
+    </section>
+  </div>
+
+  <!-- Confirm sheet -->
+  <div id="sheet" class="sheet" hidden>
+    <div class="sheetBox" role="alertdialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <h3 id="sheetTitle"></h3>
+      <p id="sheetText"></p>
+      <div class="sheetBtns"><button type="button" id="sheetNo">Keep as is</button><button type="button" class="primary" id="sheetYes">Change to present</button></div>
+    </div>
+  </div>
+
+  <script src="ff-firebase-app-compat.js" integrity="sha384-ViccRjS0k/lvYsrtaKXk+ES61/4PAZlFI/mPHmLC1YWzK0AIbXbI5ZXDzcm3F8gH"></script>
+  <script src="ff-firebase-auth-compat.js" integrity="sha384-+/4lqMnmLqwbdHXshvGDmBTeWlNoPRdjXi4ZsiBj10EhQXaTBe3RF5JZktdSjug6"></script>
+  <script src="ff-firebase-database-compat.js" integrity="sha384-f6/UpzjTjIXASlp20cArQsaRh1EvHVJd5kegy/gYR9W2D0a32TnEqUEiW4Zm/5O0"></script>
+  <script src="auth-domain.js?v=26"></script>
+  <script src="scanner.min.js?v=238"></script>
+  <script src="install.js" data-name="FF Scan" data-sw="/scan-sw.js" data-scope="/scan" data-icon="scan-192.png" data-gate="true"></script>
+  <script src="scan.js?v=1"></script>
+</body>
+</html>

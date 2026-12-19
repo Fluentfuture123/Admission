@@ -1,0 +1,16 @@
+html.ffi-lock,html.ffi-lock body{overflow:hidden}
+#ffInstall .ffiBox{font:500 15px/1.55 Inter,system-ui,sans-serif;color:#1e3853;text-align:center}
+#ffInstall h2{margin:0 0 8px;font:700 22px/1.25 Inter,system-ui,sans-serif;color:#15406b}
+#ffInstall .ffiText{color:#4b6178;margin:0 0 18px}
+#ffInstall .ffiSteps{text-align:left;margin:0 auto 6px;padding-left:22px;max-width:320px}
+#ffInstall .ffiSteps li{margin:10px 0}
+#ffInstall .ffiSteps svg{vertical-align:-3px;color:#1565c0}
+#ffInstall button{display:block;width:100%;min-height:50px;border:0;border-radius:14px;font:650 16px Inter,system-ui,sans-serif;cursor:pointer;margin:8px 0 0}
+#ffInstall .ffiPrimary{color:#fff;background:linear-gradient(120deg,#2f8a4a,#1f7a3f);box-shadow:0 8px 22px #1f7a3f44}
+#ffInstall .ffiGhost{background:transparent;color:#55708c;min-height:44px;font-weight:600}
+#ffInstall .ffiGate,#ffInstall.ffiGate{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;padding:max(24px,env(safe-area-inset-top)) 24px max(24px,env(safe-area-inset-bottom));background:linear-gradient(160deg,#f0f9ff,#e3f1fb 55%,#effaf1)}
+#ffInstall.ffiGate .ffiBox{width:min(380px,100%)}
+#ffInstall.ffiGate img{border-radius:18px;margin:0 auto 18px;display:block;box-shadow:0 10px 30px #15406b26}
+#ffInstall.ffiCard{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:9000;max-width:420px;margin:0 auto;background:#fff;border:1px solid #d8e6ee;border-radius:20px;padding:18px;box-shadow:0 16px 48px #0a2b4a30}
+#ffInstall.ffiCard h2{font-size:18px}
+#ffInstall.ffiCard .ffiText{margin-bottom:10px}

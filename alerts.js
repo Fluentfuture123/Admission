@@ -2,7 +2,7 @@
 'use strict';
 let promptEvent;
 const scope='/admin',key='ff-admin-alert-id';
-const status=m=>{const el=document.querySelector('#pushStatus');if(el)el.textContent=m};
+const status=m=>{const el=document.querySelector('#pushStatus');if(el)el.textContent=m;window.dispatchEvent(new CustomEvent('ff-alert-status',{detail:m}))};
 const ready='serviceWorker' in navigator?navigator.serviceWorker.register('/admin-sw.js',{scope,updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).catch(()=>null):Promise.resolve(null);
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptEvent=e});
 window.ffInstall=async()=>{
