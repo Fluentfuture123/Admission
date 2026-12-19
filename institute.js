@@ -71,13 +71,69 @@ const name=(i,s)=>`<b>${esc(s.name)}</b><br><small>${esc(s.admissionNumber||i)}<
 const selector=()=>select('Class','classId',classes(),cid);
 const heading=(...actions)=>row(selector(),...actions);
 const school='Fluent Future Academy';
-function notify(s,absent=false){
-  const number=String(s.parentPhone||s.phone||'').replace(/\D/g,'').replace(/^00/,'').replace(/^0/,'94');
-  if(!/^\d{8,15}$/.test(number))return 'Check phone';
-  const text=absent?
-    `Dear Parent, ${s.name} was marked absent from ${className(cid)} on ${day}. Please let us know the reason.\nஅன்புள்ள பெற்றோரே, ${s.name} ${day} அன்று வகுப்பிற்கு வரவில்லை. காரணத்தைத் தெரிவிக்கவும்.`:
-    `Dear Parent, the outstanding tuition balance for ${s.name} is ${cash(due(s))}. Please arrange payment or contact us for assistance.\nஅன்புள்ள பெற்றோரே, ${s.name} செலுத்த வேண்டிய மீதிக் கட்டணம் ${cash(due(s))}. தயவுசெய்து கட்டணத்தைச் செலுத்தவும்.`;
-  return link('https://wa.me/'+number+'?text='+encodeURIComponent(text+'\n'+school),absent?'Notify Parent':'Remind');
+function notify(id,absent=false){
+ return btn(absent?'Notify Parent':'Remind',absent?'absenceMessage':'feeMessage',id);
+}
+function parentNumber(raw){
+ const digits=raw.trim().replace(/[\s().-]/g,'');
+ if(!/^\+?\d+$/.test(digits))return '';
+ const value=digits.startsWith('+')?digits.slice(1):digits.startsWith('00')?digits.slice(2):
+   /^0\d{9}$/.test(digits)?'94'+digits.slice(1):/^7\d{8}$/.test(digits)?'94'+digits:digits;
+ return /^[1-9]\d{7,14}$/.test(value)&&(!value.startsWith('94')||value.length===11)?value:'';
+}
+function parentMessage(id,s,absent){
+ if(!s||!tabs[role]?.includes(absent?'Attendance':'Fees'))throw Error('Access unavailable.');
+ if(absent?data.attendance?.[cid]?.[day]?.[id]?.status!=='absent':!(due(s)>0))throw Error('Please refresh the record.');
+ const clean=v=>String(v||'').replace(/[\r\n\t]+/g,' ').trim();
+ const student=clean(s.name),raw=clean(s.parentPhone)||clean(s.phone);
+ const number=parentNumber(raw);
+ const grade=v=>/^\d+$/.test(v)?'Grade '+v:clean(v);
+ const course=absent?grade(className(cid)):[...new Set([s.classId,s.gradeClass].filter(i=>data.classes?.[i]).map(i=>grade(className(i))))].join(' · ')||grade(s.grade);
+ const date=absent?new Date(day+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}):'';
+ const en=absent?'Our attendance register shows your child was absent from this class. Please reply with the reason, or let us know if the entry needs correcting.':
+ 'A balance remains on your child’s class fees. Please arrange payment at your convenience. If you’ve already paid, thank you. Please reply with the receipt number so we can check our records.';
+ const ta=absent?'கீழே குறிப்பிட்ட வகுப்புக்கு உங்கள் பிள்ளை வரவில்லை எனப் பதிவு செய்துள்ளோம். தயவுசெய்து காரணத்தைத் தெரிவிக்கவும். பதிவில் தவறு இருந்தால் இந்தச் செய்திக்குப் பதில் அனுப்பவும்.':
+ 'உங்கள் பிள்ளையின் வகுப்புக் கட்டணத்தில் மீதமுள்ள தொகையைக் கீழே காணலாம். தங்களுக்கு வசதியான நேரத்தில் செலுத்தவும். ஏற்கெனவே செலுத்தியிருந்தால் நன்றி. பதிவைச் சரிபார்க்க ரசீது எண்ணை மட்டும் அனுப்பவும்.';
+ function template(lang){
+   const t=(e,a)=>lang==='en'?e:lang==='ta'?a:e+' / '+a;
+   const title=absent?t('Attendance update','வருகைப் பதிவு'):t('Fee reminder','கட்டண நினைவூட்டல்');
+   const info=[student&&t('Student','மாணவர்')+': '+student,course&&t('Class','வகுப்பு')+': '+course,
+     ...(absent?[t('Date','தேதி')+': '+date]:[t('Total fee','மொத்தக் கட்டணம்')+': '+cash(s.totalFee),t('Paid','செலுத்தியது')+': '+cash(s.paidFee),'*'+t('Balance due','மீதிக் கட்டணம்')+': '+cash(due(s))+'*'])].filter(Boolean).join('\n');
+   const paragraphs=[lang!=='ta'&&'Dear Parent,\n'+en,lang!=='en'&&'அன்புள்ள பெற்றோரே,\n'+ta].filter(Boolean);
+   return ['*'+school+'*\n'+title,...paragraphs,info,t('Thank you','நன்றி')+'\n'+school].join('\n\n');
+ }
+ modal(absent?'Attendance message':'Fee reminder',
+   '<p class="tip"><strong>'+esc(student)+'</strong> · '+esc(s.admissionNumber||id)+'</p>'+
+   field(s.parentPhone?'Parent WhatsApp number':'WhatsApp number · confirm parent contact','recipient',number?'+'+number:raw,'tel','autocomplete="off" maxlength="30"')+
+   '<small>Check the number before sharing. Edits here apply only to this message.</small>'+
+   '<div class="waLanguages" role="group" aria-label="Message language">'+[ ['both','English + தமிழ்'],['en','English'],['ta','தமிழ்'] ].map(([key,label])=>btn(label,'language',key)).join('')+'</div>'+
+   '<label>Message · edit before sending<textarea class="edit-input waDraft" name="draft" rows="10" required></textarea></label>'+
+   row(btn('Copy message','copyMessage'),'<small role="status" class="waStatus"></small>')+
+   '<small>Review in WhatsApp and tap Send there.</small>',(d,form)=>{
+     const phone=parentNumber(d.recipient),message=d.draft.trim();
+     if(!phone){form.elements.recipient.focus();throw Error('Check the phone number. Use 07X XXX XXXX or include the country code.')}
+     if(!message)throw Error('Enter a message.');
+     if(message.length>1800)throw Error('Shorten your message to 1,800 characters or use Copy message.');
+     if(dirty)throw Error('Records have changed. Close and reopen this reminder to check the latest details.');
+     window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(message),'_blank','noopener,noreferrer');
+   },'Open WhatsApp');
+ const form=dialog.querySelector('form'),draft=form.elements.draft,notice=form.querySelector('.waStatus');
+ const languages=form.querySelectorAll('[data-act=language]'),drafts=new Map();
+ let lang;
+ function choose(key){
+   if(lang)drafts.set(lang,draft.value);
+   lang=key;draft.value=drafts.get(key)??template(key);draft.scrollTop=0;notice.textContent='';
+   languages.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===key)));
+ }
+ languages.forEach(b=>b.onclick=()=>choose(b.dataset.id));
+ choose('both');
+ draft.oninput=()=>notice.textContent='';
+ form.querySelector('[data-act=copyMessage]').onclick=async()=>{
+   if(!draft.value.trim()){notice.textContent='Enter a message.';return}
+   if(dirty){notice.textContent='Records changed. Reopen this reminder.';return}
+   try{await navigator.clipboard.writeText(draft.value.trim());notice.textContent='Copied'}
+   catch{draft.focus();draft.select();notice.textContent='Select Copy on your device.'}
+ };
 }
 function kpis(list=students()){
   const sum=k=>list.reduce((n,[,s])=>n+Number(s[k]||0),0);
@@ -188,7 +244,7 @@ function hub(id,s){
  row(primary('Edit profile & documents','profile',id),btn(s.photoData||s.photoUrl?'Change ID photo':'Add ID photo','photo',id,'btn-export'),legacy?btn('Edit admission','editAdmission',id):'',btn('QR code','qr',id),btn('ID card','id',id))+
  (!assigned&&s.status==='active'?'<p class="tip">Set the admission grade or choose a class in Edit profile & documents before scanning attendance.</p>':'')+
  cards([['Overall attendance',pct==null?'No marks':pct+'%'],['Paid',cash(s.paidFee)],['Due',cash(due(s))]])+
- panel('Payments',row(badge(status(s)),btn('Set fee','tuition',id),due(s)>0?primary('Collect fee','pay',id)+notify(s):'')+(entries(receipts).length?receiptRows(receipts):'<p>No receipts yet.</p>'))+
+ panel('Payments',row(badge(status(s)),btn('Set fee','tuition',id),due(s)>0?primary('Collect fee','pay',id)+notify(id):'')+(entries(receipts).length?receiptRows(receipts):'<p>No receipts yet.</p>'))+
  panel('Learning',row(btn('Progress','progress',id),assigned?btn('Class timetable','schedule',id):'',assigned?btn('Take attendance','toClass',s.classId):'')+
  '<section id="attendanceArchive" aria-label="Attendance history">'+attendanceArchive(id,history)+'</section>')+
  (entries(certs).length?panel('Certificates',certificateRows(certs,true)):'');
@@ -220,7 +276,7 @@ function attendance(){
   return '<p class="tip">Select a class and date. Scan QR keeps the camera open for the whole class. You can also use an ID photo or type the admission number.</p>'+heading(field('Date','date',day,'date','max="'+today()+'"'),primary(compact(lookup)?'Mark '+visible().length+' matching present':'Mark All Present','all'),btn('Scan QR','scan'),btn('Student QR codes','showQR'))+
     table(['Student','Status','Mark attendance','Contact'],visible().map(([i,x])=>{
       const current=data.attendance?.[cid]?.[day]?.[i]?.status;
-      return [name(i,x),badge(current||'Unmarked'),row(...['present','absent','late'].map(t=>btn(t[0].toUpperCase()+t.slice(1),t,i,t===current?'btn-refresh':'soft'))),current==='absent'?notify(x,true):''];
+      return [name(i,x),badge(current||'Unmarked'),row(...['present','absent','late'].map(t=>btn(t[0].toUpperCase()+t.slice(1),t,i,t===current?'btn-refresh':'soft'))),current==='absent'?notify(i,true):''];
     }),'Attendance');
 }
 async function scan(){
@@ -231,7 +287,7 @@ async function scan(){
 function fees(){
   const selected=students().filter(([,s])=>!feeClass||inClass(s,feeClass));
   return kpis(selected)+row(btn('Verify receipt','lookupReceipt'),select('Class','feeClass',[['','All classes'],...classes()],feeClass,false),select('Payment status','filter',['All','Paid','Partial','Pending','Unbilled'],filter))+
-    table(['Student','Status','Expected','Collected','Due','Actions'],selected.filter(([i,s])=>matches(i,s)&&(filter==='All'||status(s)===filter)).map(([i,s])=>[name(i,s),badge(status(s)),cash(s.totalFee),cash(s.paidFee),cash(due(s)),row(btn('Set fee','tuition',i),due(s)>0?primary('Collect fee','pay',i)+notify(s):'')]),'Fees')+panel('Receipt register',receiptRows(Object.fromEntries(entries(data.fees).filter(([,x])=>matchRecord(x)&&(!feeClass||inClass(data.students?.[x.studentId]||{},feeClass))))));
+    table(['Student','Status','Expected','Collected','Due','Actions'],selected.filter(([i,s])=>matches(i,s)&&(filter==='All'||status(s)===filter)).map(([i,s])=>[name(i,s),badge(status(s)),cash(s.totalFee),cash(s.paidFee),cash(due(s)),row(btn('Set fee','tuition',i),due(s)>0?primary('Collect fee','pay',i)+notify(i):'')]),'Fees')+panel('Receipt register',receiptRows(Object.fromEntries(entries(data.fees).filter(([,x])=>matchRecord(x)&&(!feeClass||inClass(data.students?.[x.studentId]||{},feeClass))))));
 }
 function exam(id){
   const x=data.assessments?.[cid]?.[id],list=members();
@@ -478,6 +534,7 @@ function verifyReceipt(){
 async function action(a,id){
   const s=data.students?.[id],c=data.classes?.[cid];
   switch(a){
+    case 'feeMessage':case 'absenceMessage':parentMessage(id,s,a==='absenceMessage');break;
     case 'tab':lookup='';current='';tab=id;render();if(window.scrollY>120)$('#tabs').scrollIntoView({block:'start'});break;
     case 'historyPeriod':{
       if(!current)break;
