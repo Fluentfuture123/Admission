@@ -1,5 +1,5 @@
 // Online-only admin app. No HTML, credentials or student data are cached here.
-importScripts('/ff-firebase-app-compat.js','/ff-firebase-auth-compat.js');
+importScripts('/ff-firebase-app-compat.js','/ff-firebase-auth-compat.js','/ff-firebase-database-compat.js');
 const appConfig = {
   apiKey: "AIzaSyAXTPxNngR3i6wwJv6kfNqJn6jrjKLQgHk",
   authDomain: "fluent-future-academy.firebaseapp.com",
@@ -11,6 +11,19 @@ const appConfig = {
 };
 
 firebase.initializeApp(appConfig);
+// Reads the newest pending request (the admin is already signed in here) so the alert can name the parent.
+async function latestRequest(){
+ try{
+  const snap=await Promise.race([firebase.database().ref('accessRequests').once('value'),new Promise((_,no)=>setTimeout(no,4500))]);
+  const list=Object.values(snap.val()||{}).filter(x=>x&&x.status==='pending').sort((a,b)=>(b.at||0)-(a.at||0));
+  if(!list.length)return null;
+  const x=list[0],more=list.length-1,str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
+  return {
+   title:'New admission request',
+   body:[str(x.name,60),str(x.phone,24)].filter(Boolean).join(' · ')+(more?'\n+'+more+' more waiting for approval':'\nTap to review and approve')
+  };
+ }catch{return null}
+}
 self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 // Chrome counts a fetch handler as "installable"; this one always falls through to the network.
@@ -26,9 +39,10 @@ self.addEventListener('push',e=>e.waitUntil((async()=>{
  let p={};try{p=e.data?.json()||{}}catch{}
  const str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
  const url=/^\/admin\.html(#[a-z-]{0,32})?$/.test(p.url||'')?p.url:'/admin.html#requests';
- await self.registration.showNotification(str(p.title,80)||'Fluent Future Admin',{
-  body:str(p.body,160)||'Admission access · Open the admin panel to review requests.',
-  icon:'/admin-192.png',badge:'/admin-192.png',tag:str(p.tag,40)||'ff-access',renotify:true,
+ const info=p.title||p.body?null:await latestRequest();
+ await self.registration.showNotification(str(p.title,80)||info?.title||'Fluent Future Admin',{
+  body:str(p.body,160)||info?.body||'Admission access · Open the admin panel to review requests.',
+  icon:'/admin-192.png',badge:'/admin-badge.png',tag:str(p.tag,40)||'ff-access',renotify:true,
   vibrate:[120,60,120],data:{url}
  });
 })()));
