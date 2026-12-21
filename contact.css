@@ -1,3 +1,6 @@
+/* Size boxes the way phones expect: padding stays INSIDE the width (this was pushing the card off-screen). */
+*,*::before,*::after{box-sizing:border-box}
+html,body{max-width:100%;overflow-x:clip}
 /* Background */
 body {
     font-family: 'Poppins', sans-serif;
@@ -9,7 +12,8 @@ body {
 
 /* Floating Decorations */
 .decoration {
-    position: absolute;
+    position: fixed;
+    pointer-events: none;
     width: 140px;
     opacity: 0.25;
     animation: float 6s ease-in-out infinite;
@@ -113,7 +117,10 @@ body {
 
 .contact-card div {
     flex: 1;
+    min-width: 0;
 }
+.contact-card .icon { flex: none; }
+.header h1, .header p { overflow-wrap: anywhere; }
 
 .icon {
     width: 50px;

@@ -1,0 +1,6 @@
+/* Fluent Future — keep every page exactly screen-wide on phones.
+   No sideways scroll, no zoom-out wobble, background always covers the screen. */
+html{max-width:100%;overflow-x:clip;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{max-width:100%;overflow-x:clip;min-width:0}
+img,svg,video,canvas,iframe{max-width:100%}
+.bg-anim{width:100%;max-width:100vw;contain:strict}
