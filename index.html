@@ -5,7 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0f2a43">
   <title>Welcome — Fluent Future Academy</title>
+  <link rel="manifest" href="scan.webmanifest">
+  <link rel="apple-touch-icon" href="scan-192.png">
   <link rel="stylesheet" href="index.css">
   <link rel="stylesheet" href="smooth.css">
   <link rel="icon" type="image/png" href="IMG/logo.jpeg">
@@ -129,5 +132,13 @@
 <script src="ff-firebase-app-compat.js" integrity="sha384-ViccRjS0k/lvYsrtaKXk+ES61/4PAZlFI/mPHmLC1YWzK0AIbXbI5ZXDzcm3F8gH"></script><script src="ff-firebase-auth-compat.js" integrity="sha384-+/4lqMnmLqwbdHXshvGDmBTeWlNoPRdjXi4ZsiBj10EhQXaTBe3RF5JZktdSjug6"></script>
 <script src="auth-domain.js?v=26"></script>
 <script src="parents.js?v=26"></script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/scan-sw.js', { scope: '/' })
+        .catch(err => console.warn('SW registration failed:', err));
+    });
+  }
+</script>
 </body>
 </html>
