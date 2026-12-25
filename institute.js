@@ -159,7 +159,7 @@ function summary(){
   return cards([['Active',active],['Dropped',graphs[0][3][1]],['Classes',classes().length]])+(role==='teacher'?'':kpis())+'<div class="graphs">'+graphs.map(([label],i)=>panel(label,`<div class="graph"><canvas id="graph${i}"></canvas></div>`)).join('')+'</div>';
 }
 const slotsFor=(cls,plan=chosenPlan(cls))=>ordered(entries(data.timetables).filter(([,v])=>v.classId===cls&&(v.plan||'main')===plan).map(([id,x])=>({...x,id})));
-const who=(id,s)=>`<div class="studentLabel"><span class="avatar">${s.photoData?.startsWith('data:image/jpeg;base64,')?'<img alt="" src="'+esc(s.photoData)+'">':esc(s.name?.trim()?.charAt(0)?.toUpperCase()||'•')}</span><div>${name(id,s)}</div></div>`;
+const who=(id,s)=>`<div class="studentLabel"><span class="avatar">${(photo=>photo?'<img alt="" loading="lazy" src="'+esc(photo)+'">':esc(s.name?.trim()?.charAt(0)?.toUpperCase()||'•'))(s.photoData?.startsWith('data:image/jpeg;base64,')?s.photoData:/^https:\/\//.test(s.photoUrl||'')?s.photoUrl:'')}</span><div>${name(id,s)}</div></div>`;
 function rosterList(){
   const q=studentSearch.toLowerCase().trim();
   const list=students().filter(([i,s])=>(!studentClass||(studentClass==='-'?!s.classId:inClass(s,studentClass)))&&(matches(i,s,q)||[s.phone,s.parentPhone].some(v=>String(v||'').toLowerCase().includes(q)))).sort((a,b)=>String(a[1].name).localeCompare(String(b[1].name)));

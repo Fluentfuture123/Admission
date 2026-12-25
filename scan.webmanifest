@@ -4,7 +4,7 @@
   "short_name": "FF Scan",
   "description": "Scan student ID QR codes to mark attendance instantly.",
   "start_url": "/scan.html",
-  "scope": "/",
+  "scope": "/scan",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0f2a43",

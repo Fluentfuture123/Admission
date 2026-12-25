@@ -171,9 +171,9 @@ async function mutate(r,action,d,user,nonce=crypto.randomUUID()){
       const x=ensureStudent(id);
       if(d.cloudUrl){
         const url=new URL(link(d.cloudUrl));
-        check(url.origin==='https://res.cloudinary.com'&&url.pathname.startsWith('/cuizwen3/image/upload/')&&!url.username&&!url.password,'Unexpected Cloudinary URL.');
+        check(url.origin==='https://res.cloudinary.com'&&url.pathname.startsWith('/cuizwen3/image/upload/')&&!url.username&&!url.password,'This photo link is not allowed.');
         delete x.photoData;x.photoUrl=url.href;
-        logAudit('edit','student',id,'Linked Cloudinary ID photo');break;
+        logAudit('edit','student',id,'Saved ID photo');break;
       }
       const v=d.photoData;
       check(typeof v==='string'&&v.length<=48000&&(!v||/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(v)),'Choose a valid JPEG photo.');

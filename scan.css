@@ -42,13 +42,6 @@ input,select{width:100%;min-height:48px;border:1px solid var(--line);border-radi
 #reader{width:100%;height:100%;border:0!important}
 #reader video{width:100%!important;height:100%!important;object-fit:cover}
 #reader__scan_region{height:100%}
-.aim{position:absolute;inset:0;pointer-events:none;display:grid;place-items:center}
-.aim i{position:absolute;width:34px;height:34px;border:4px solid #fff;opacity:.9}
-.aim{--s:min(62%,300px)}
-.aim i:nth-child(1){top:calc(50% - var(--s)/2);left:calc(50% - var(--s)/2);border-right:0;border-bottom:0;border-radius:12px 0 0 0}
-.aim i:nth-child(2){top:calc(50% - var(--s)/2);right:calc(50% - var(--s)/2);border-left:0;border-bottom:0;border-radius:0 12px 0 0}
-.aim i:nth-child(3){bottom:calc(50% - var(--s)/2);left:calc(50% - var(--s)/2);border-right:0;border-top:0;border-radius:0 0 0 12px}
-.aim i:nth-child(4){bottom:calc(50% - var(--s)/2);right:calc(50% - var(--s)/2);border-left:0;border-top:0;border-radius:0 0 12px 0}
 .flash{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .35s}
 .flash.ok{background:#1f9d5599;opacity:1;transition:none}
 .flash.dup{background:#c97d0699;opacity:1;transition:none}

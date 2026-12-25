@@ -1,59 +1,18 @@
 {
- "id": "/admin.html",
- "name": "Fluent Future Admin",
- "short_name": "FF Admin",
- "description": "Fluent Future Academy admin panel: admissions, students, attendance and fees.",
- "start_url": "/admin.html",
- "scope": "/admin",
- "display": "standalone",
- "display_override": [
-  "standalone"
- ],
- "orientation": "portrait",
- "background_color": "#f0f9ff",
- "theme_color": "#155fa4",
- "categories": [
-  "education",
-  "productivity"
- ],
- "icons": [
-  {
-   "src": "admin-192.png",
-   "sizes": "192x192",
-   "type": "image/png",
-   "purpose": "any"
-  },
-  {
-   "src": "admin-512.png",
-   "sizes": "512x512",
-   "type": "image/png",
-   "purpose": "any"
-  },
-  {
-   "src": "admin-maskable-512.png",
-   "sizes": "512x512",
-   "type": "image/png",
-   "purpose": "maskable"
-  }
- ],
- "shortcuts": [
-  {
-   "name": "Access requests",
-   "short_name": "Requests",
-   "url": "/admin.html#requests",
-   "icons": [
-    {
-     "src": "admin-192.png",
-     "sizes": "192x192"
-    }
-   ]
-  }
- ],
- "related_applications": [
-  {
-   "platform": "webapp",
-   "url": "https://fluentfuture.edu.lk/admin.webmanifest"
-  }
- ],
- "prefer_related_applications": false
+  "id": "/admin.html",
+  "name": "Fluent Future Admin",
+  "short_name": "FF Admin",
+  "description": "Fluent Future Academy admin panel: admissions, students, attendance and fees.",
+  "start_url": "/admin.html",
+  "scope": "/admin",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f0f9ff",
+  "theme_color": "#155fa4",
+  "categories": ["education", "productivity"],
+  "icons": [
+    { "src": "admin-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "admin-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "admin-icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
 }

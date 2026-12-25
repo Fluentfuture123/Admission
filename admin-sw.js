@@ -26,8 +26,8 @@ async function latestRequest(){
 }
 self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
-// Chrome counts a fetch handler as "installable"; this one always falls through to the network.
-self.addEventListener('fetch',()=>{});
+// Chrome only installs this as a real app when the worker answers fetches. It always asks the network; nothing is cached.
+self.addEventListener('fetch',e=>{if(e.request.cache==='only-if-cached'&&e.request.mode!=='same-origin')return;e.respondWith(fetch(e.request))});
 self.addEventListener('push',e=>e.waitUntil((async()=>{
  const user=await new Promise(resolve=>{
   const off=firebase.auth().onAuthStateChanged(u=>{off();resolve(u)},()=>resolve(null));
@@ -42,7 +42,7 @@ self.addEventListener('push',e=>e.waitUntil((async()=>{
  const info=p.title||p.body?null:await latestRequest();
  await self.registration.showNotification(str(p.title,80)||info?.title||'Fluent Future Admin',{
   body:str(p.body,160)||info?.body||'Admission access · Open the admin panel to review requests.',
-  icon:'/admin-192.png',badge:'/admin-badge.png',tag:str(p.tag,40)||'ff-access',renotify:true,
+  icon:'/admin-icon-192.png',badge:'/admin-badge-2.png',tag:str(p.tag,40)||'ff-access',renotify:true,
   vibrate:[120,60,120],data:{url}
  });
 })()));
