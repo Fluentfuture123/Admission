@@ -5,17 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="theme-color" content="#0f2a43">
   <title>Welcome — Fluent Future Academy</title>
-  <link rel="manifest" href="scan.webmanifest">
-  <link rel="apple-touch-icon" href="scan-192.png">
   <link rel="stylesheet" href="index.css">
   <link rel="stylesheet" href="smooth.css">
   <link rel="icon" type="image/png" href="IMG/logo.jpeg">
   <link href="inter.css" rel="stylesheet">
 <base target="_blank">
 <link rel="stylesheet" href="parents.css?v=23">
-<link rel="stylesheet" href="fit.css?v=1">
+<link rel="stylesheet" href="fit.css?v=1"><style>.ffProfileRow{position:relative;z-index:1;display:flex;justify-content:center;margin:10px 16px 0}.ffProfileRow a{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 22px;border-radius:14px;background:linear-gradient(135deg,#4CAF50,#2f8f3a);color:#fff;font:600 15px Inter,Poppins,system-ui,sans-serif;text-decoration:none;box-shadow:0 8px 22px rgba(76,175,80,.35)}</style>
 </head>
 <body>
 <section id="ffGate" aria-labelledby="ffTitle">
@@ -50,13 +47,13 @@
     <div id="ffNote" role="status">Checking sign-in…</div>
     <noscript>Enable JavaScript to sign in.</noscript>
     <button type="button" id="ffRetry" hidden>Try again</button>
-    <a href="student.html" target="_self" style="display:block;margin:12px 0;padding:13px;border-radius:14px;background:#155fa4;color:#fff;font-weight:700;text-decoration:none;text-align:center">Student / Parent Profile →</a>
     <div class="ffHelp">Need help? <a href="contact.html" target="_self">Contact the academy</a></div>
   </div>
 </section>
 
 <div id="ffContent" hidden>
 <div class="ffAccount"><span id="ffMail"></span><button id="ffExit" type="button">Sign out</button></div>
+<div class="ffProfileRow"><a href="student.html" target="_self">View student profile</a></div>
 
   <!-- Animated Background Particles -->
   <div class="particles-container" id="particles"></div>
@@ -108,7 +105,6 @@
 
     <!-- Navigation Buttons -->
     <div class="nav-buttons">
-      <a href="student.html" target="_self" class="nav-btn nav-btn-secondary">Student Profile →</a>
       <a href="about.html" class="nav-btn nav-btn-secondary">
         <span class="btn-icon">ℹ️</span>
         About Us
@@ -132,13 +128,5 @@
 <script src="ff-firebase-app-compat.js" integrity="sha384-ViccRjS0k/lvYsrtaKXk+ES61/4PAZlFI/mPHmLC1YWzK0AIbXbI5ZXDzcm3F8gH"></script><script src="ff-firebase-auth-compat.js" integrity="sha384-+/4lqMnmLqwbdHXshvGDmBTeWlNoPRdjXi4ZsiBj10EhQXaTBe3RF5JZktdSjug6"></script>
 <script src="auth-domain.js?v=26"></script>
 <script src="parents.js?v=26"></script>
-<script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/scan-sw.js', { scope: '/' })
-        .catch(err => console.warn('SW registration failed:', err));
-    });
-  }
-</script>
 </body>
 </html>
