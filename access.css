@@ -38,3 +38,10 @@
  .aa .modeLine{grid-template-columns:minmax(0,1fr);gap:10px}
  .aa .modeLine [data-do=mode]{width:100%}
 }
+
+/* Even spacing inside the access request form (name, phone, email ...) */
+.aa form{gap:14px}
+.aa form>*,.aa form label,.aa form :is(input,select,textarea){margin-top:0!important;margin-bottom:0!important}
+.aa form br{display:none}
+.aa label small,.aa label p{margin:0}
+.aa label{gap:6px}
