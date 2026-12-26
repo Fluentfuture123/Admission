@@ -38,7 +38,7 @@ self.addEventListener('push',e=>e.waitUntil((async()=>{
  // Optional payload from the push Worker: {title, body, tag, url}. Falls back to the original text.
  let p={};try{p=e.data?.json()||{}}catch{}
  const str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
- const url=/^\/admin\.html(#[a-z-]{0,32})?$/.test(p.url||'')?p.url:'/admin.html#requests';
+ const url=/^\/admin(\.html)?(#[a-z-]{0,32})?$/.test(p.url||'')?p.url:'/admin.html#requests';
  const info=p.title||p.body?null:await latestRequest();
  await self.registration.showNotification(str(p.title,80)||info?.title||'Fluent Future Admin',{
   body:str(p.body,160)||info?.body||'Admission access · Open the admin panel to review requests.',
@@ -51,7 +51,7 @@ self.addEventListener('notificationclick',e=>{
  const url=e.notification.data?.url||'/admin.html#requests';
  e.waitUntil((async()=>{
   const tabs=await self.clients.matchAll({type:'window'});
-  const tab=tabs.find(x=>new URL(x.url).pathname==='/admin.html');
+  const tab=tabs.find(x=>['/admin','/admin.html'].includes(new URL(x.url).pathname));
   if(tab){await tab.focus();tab.postMessage('openRequests');return}
   await self.clients.openWindow(url);
  })());

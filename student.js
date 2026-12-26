@@ -15,7 +15,8 @@ const safe=u=>/^https:\/\//.test(u||'')||/^data:image\/jpeg;base64,/.test(u||'')
 /* ---------- code boxes ---------- */
 const boxes=Array.from({length:6},(_,i)=>el('input',{inputMode:'numeric',maxLength:6,autocomplete:i?'off':'one-time-code',ariaLabel:'Digit '+(i+1)}));
 $('#boxes').append(...boxes);
-const fill=(i,t)=>{const d=t.replace(/\D/g,'');if(!d){boxes[i].value='';return}[...d.slice(0,6-i)].forEach((c,j)=>boxes[i+j].value=c);boxes[Math.min(i+d.length,5)].focus();if(boxes.every(b=>b.value))$('#codeForm').requestSubmit()};
+let verifying=false;
+const fill=(i,t)=>{const d=t.replace(/\D/g,'');if(!d){boxes[i].value='';return}[...d.slice(0,6-i)].forEach((c,j)=>boxes[i+j].value=c);boxes[Math.min(i+d.length,5)].focus();if(boxes.every(b=>b.value)&&!verifying)$('#codeForm').requestSubmit()};
 boxes.forEach((b,i)=>{b.oninput=()=>fill(i,b.value);b.onkeydown=e=>{if(e.key==='Backspace'&&!b.value&&i)boxes[i-1].focus()};b.onpaste=e=>{e.preventDefault();fill(0,e.clipboardData.getData('text'))}});
 
 async function call(path,body,auth){
@@ -44,12 +45,13 @@ async function sendCode(){
 $('#mailForm').onsubmit=e=>{e.preventDefault();busy(e.target,sendCode)};
 $('#resend').onclick=()=>sendCode().catch(e=>say(e.message));
 $('#changeMail').onclick=()=>{clearInterval(timer);$('#codeForm').hidden=true;$('#mailForm').hidden=false;say('');$('#email').focus()};
-$('#codeForm').onsubmit=e=>{e.preventDefault();busy(e.target,async()=>{
+$('#codeForm').onsubmit=e=>{e.preventDefault();if(verifying)return;verifying=true;busy(e.target,async()=>{
   const otp=boxes.map(b=>b.value).join('');
   if(otp.length<6)throw Error('Enter all 6 digits.');
-  const d=await call('/verify-otp',{email,otp});
-  keep(d.token);await load();
-})};
+  try{const d=await call('/verify-otp',{email,otp});keep(d.token)}
+  catch(err){if(err.status===401){boxes.forEach(b=>b.value='');boxes[0].focus()}throw err}
+  await load();
+}).finally(()=>{verifying=false})};
 
 /* ---------- session ---------- */
 function logout(){keep('');family=[];child=0;clearInterval(timer);$('#mailForm').hidden=false;$('#codeForm').hidden=true;$('#email').value='';say('');show('auth')}
@@ -64,7 +66,7 @@ async function load(){
     show('portal');render();
   }catch(e){
     if(e.status===401){keep('');show('auth');say('Your login ended. Please log in again.');return}
-    show('auth');say(e.message+' (your login is kept)');
+    show('auth');say('Could not load the profile: '+e.message+' Tap Log out and try again, or call the academy.');
   }
 }
 if(token)load();else show('auth');

@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'; form-action 'none'; script-src 'self'; script-src-attr 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>App install check</title>
+<link rel="manifest" href="admin.webmanifest" id="mf">
+<style>
+body{font:16px/1.5 system-ui,sans-serif;margin:0;padding:18px;background:#f3f8fc;color:#14324f}
+h1{font-size:21px;margin:0 0 4px}p{margin:6px 0}
+.row{background:#fff;border-radius:14px;padding:12px 14px;margin:10px 0;box-shadow:0 2px 8px #0a2b4a14;overflow-wrap:anywhere}
+.ok{border-left:6px solid #2e9d52}.bad{border-left:6px solid #d33b2c}.warn{border-left:6px solid #e0a100}
+small{color:#566b80;display:block}a{color:#155fa4}
+</style></head><body>
+<h1 id="title">App install check</h1>
+<p>Open this page in Chrome on the phone. <a href="pwa-check.html?app=admin">Check Admin</a> · <a href="pwa-check.html?app=scan">Check Scan</a></p>
+<div id="out"></div>
+<script src="pwa-check.js"></script>
+</body></html>
