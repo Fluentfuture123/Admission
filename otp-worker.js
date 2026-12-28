@@ -3,8 +3,11 @@
  * POST /send-otp    { "email": "..." }
  * POST /verify-otp  { "email": "...", "otp": "123456" }
  *
- * KV stores the hashed OTP (5 min TTL). A small Durable Object makes the cooldown,
- * attempt limit and single use atomic, which KV alone cannot guarantee.
+ * POST /profile     (Authorization: Bearer <jwt>)
+ * GET  /logo.jpg    (embedded academy logo for OTP emails)
+ *
+ * A Durable Object (OtpGuard) stores the hashed OTP (5 min TTL) and makes the
+ * cooldown, attempt limit, and single use atomic. OTP_KV is no longer needed.
  */
 import { DurableObject } from "cloudflare:workers";
 
@@ -240,6 +243,10 @@ function buildFamily(email, db) {
 }
 
 async function handleProfile(env, origin, request) {
+  if (!env.FIREBASE_SERVICE_ACCOUNT) {
+    console.error("Missing FIREBASE_SERVICE_ACCOUNT secret");
+    return reply(origin, { error: "Profile service is not configured (missing FIREBASE_SERVICE_ACCOUNT)." }, 500);
+  }
   const claims = await verifyJwt((request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, ""), env.JWT_SECRET);
   if (!claims) return reply(origin, { error: "Please log in again." }, 401);
   const names = ["submissions", "students", "classes", "assessments", "attendance", "fees", "certificates", "timetables"];

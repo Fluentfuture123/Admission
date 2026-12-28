@@ -101,12 +101,12 @@ const TABS={
         :el('div',{style:'margin-top:14px'},empty('💳','No payments recorded yet')));
   },
   Certificates(c){
-    return c.certificates.length?el('div',{className:'grid'},...c.certificates.map(x=>card(text('h3',x.title),text('p',x.className,'sub'),text('p','Issued '+fmt(x.issueDate)+' · Grade '+x.grade),el('div',{className:'actions'},open(x.verifyUrl,'View and verify'))))):empty('🎓','No certificates issued yet');
+    return c.certificates.length?el('div',{className:'grid'},...c.certificates.map(x=>card(text('h3',x.title),text('p',x.className,'sub'),text('p',[x.issueDate?'Issued '+fmt(x.issueDate):'',x.grade?'Grade '+x.grade:''].filter(Boolean).join(' · ')),el('div',{className:'actions'},open(x.verifyUrl,'View and verify'))))):empty('🎓','No certificates issued yet');
   },
   Timetable(c){
     const order=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
     if(!c.schedule.length)return empty('📅','No class timetable yet');
-    return el('div',{className:'grid'},...order.filter(d=>c.schedule.some(s=>s.day===d)).map(d=>card(text('h3',d),...c.schedule.filter(s=>s.day===d).sort((a,b)=>a.start.localeCompare(b.start)).map(s=>el('div',{className:'day'},text('p',s.start+' – '+s.end+(s.subject?' · '+s.subject:'')),text('p',[s.teacher,s.room].filter(Boolean).join(' · '),'sub'))))));
+    return el('div',{className:'grid'},...order.filter(d=>c.schedule.some(s=>s.day===d)).map(d=>card(text('h3',d),...c.schedule.filter(s=>s.day===d).sort((a,b)=>String(a.start||'').localeCompare(String(b.start||''))).map(s=>el('div',{className:'day'},text('p',(s.start||'')+' – '+(s.end||'')+(s.subject?' · '+s.subject:'')),text('p',[s.teacher,s.room].filter(Boolean).join(' · '),'sub'))))));
   },
   Materials(c){
     return c.materials.length?el('div',{className:'grid'},...c.materials.map(m=>card(text('h3',m.title),text('p',fmt(m.date),'sub'),el('div',{className:'actions'},open(m.link,'Open'))))):empty('📚','No study materials yet');
@@ -116,15 +116,27 @@ function stats(c){
   const att=Object.values(c.attendance),p=att.filter(v=>v==='present'||v==='late').length;
   return [['📊',c.summary.average==null?'—':c.summary.average+'%','Average marks'],['✅',att.length?Math.round(p/att.length*100)+'%':'—','Attendance'],['🎓',c.certificates.length,'Certificates'],['💳',rupees(c.fees.balance),'Fee balance']];
 }
+function avatar(p,name){
+  const initial=()=>el('div',{className:'avatar',textContent:(name.trim().charAt(0)||'S').toUpperCase()});
+  const src=safe(p.photo);
+  if(!src)return initial();
+  const img=el('img',{className:'avatar',src,alt:name,referrerPolicy:'no-referrer'});
+  img.onerror=()=>img.replaceWith(initial());
+  return img;
+}
 function render(){
-  const c=family[child],p=c.profile,name=p.name||'Student';
-  $('#portal').replaceChildren(
+  const c=family[child],p=c.profile,name=String(p.name||'Student');
+  const gradeText=String(p.grade??'').trim();
+  const status=String(p.status||'active').trim();
+  const active=status.toLowerCase()==='active';
+  $('#portal').replaceChildren(...[
     family.length>1?el('div',{className:'kids'},...family.map((k,i)=>el('button',{textContent:k.profile.name,ariaPressed:String(i===child),onclick:()=>{child=i;render()}}))):null,
     el('div',{className:'hero'},el('div',{className:'who'},
-      safe(p.photo)?el('img',{className:'avatar',src:p.photo,alt:name}):el('div',{className:'avatar',textContent:name.charAt(0).toUpperCase()}),
-      el('div',{},text('h2',name),text('p',[p.admissionNumber,p.grade?(/^\d+$/.test(p.grade)?'Grade '+p.grade:p.grade):'',p.className].filter(Boolean).join(' · ')),
-        el('div',{className:'chips'},...p.subjects.map(s=>text('span',s,'chip')),text('span',p.status==='active'?'Active':p.status,'chip ok'))))),
+      avatar(p,name),
+      el('div',{},text('h2',name),text('p',[p.admissionNumber,gradeText?(/^\d+$/.test(gradeText)?'Grade '+gradeText:gradeText):'',p.className].filter(Boolean).join(' · ')),
+        el('div',{className:'chips'},...p.subjects.map(s=>text('span',s,'chip')),status?text('span',active?'Active':status.charAt(0).toUpperCase()+status.slice(1),active?'chip ok':'chip'):null)))),
     el('div',{className:'stats'},...stats(c).map(([i,v,l])=>el('div',{className:'glass stat'},text('span',i,'ico'),el('div',{},text('b',v),text('small',l))))),
     el('nav',{className:'glass'},...Object.keys(TABS).map(t=>el('button',{textContent:t,ariaSelected:String(t===tab),onclick:()=>{tab=t;render()}}))),
-    TABS[tab](c));
+    TABS[tab](c)
+  ].filter(Boolean));
 }
