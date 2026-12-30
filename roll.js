@@ -1,3 +1,4 @@
+const ffAsk=(m,o)=>typeof window.ffConfirm==='function'?window.ffConfirm(m,o):Promise.resolve(window.confirm(m));
 import {dialog,modal,esc,load,button,row,field,select,today} from './ui.js?v=17';
 function token(text){
  const raw=String(text||'').trim();
@@ -57,7 +58,7 @@ export async function roll(className,day,list,existing,submit){
   busy=true;
   try{
    const status=existing[id]?.status;
-   if(status&&!confirm(label+' is marked '+status+'. Change to present?'))return;
+   if(status&&(!await ffAsk(label+' is marked '+status+'. Change to present?',{title:'Update attendance?',confirmText:'Mark present',cancelText:'Keep '+status,tone:'warn'})||!alive()))return;
    say('Saving '+label+'…');
    const response=await submit(id,status||'');
    present.add(id);

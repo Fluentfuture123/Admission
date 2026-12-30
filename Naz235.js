@@ -381,7 +381,7 @@ forgotPassword?.addEventListener("click",async e=>{
     showToast("Please wait a minute and check your inbox and spam folder.","info");
     return;
   }
-  if(!confirm("Send a password reset link to "+email+"?"))return;
+  if(!await (typeof window.ffConfirm==="function"?window.ffConfirm("Send a password reset link to "+email+"?",{title:"Reset password?",confirmText:"Send link",cancelText:"Cancel",tone:"info"}):Promise.resolve(window.confirm("Send a password reset link to "+email+"?"))))return;
   const sent=()=>{
     nextReset=Date.now()+60000;
     showToast("If this email is registered, check your inbox and spam folder for a reset link.","info");

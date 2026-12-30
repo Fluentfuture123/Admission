@@ -1,4 +1,5 @@
-import {roll,identify,pendingAttendance,confirmEntry} from './roll.js?v=17';
+const ffAsk=(m,o)=>typeof window.ffConfirm==='function'?window.ffConfirm(m,o):Promise.resolve(window.confirm(m));
+import {roll,identify,pendingAttendance,confirmEntry} from './roll.js?v=18';
 import {designer} from './awards.js?v=19';
 let feeClass='',admissionClass='',lastScreen='',pending=true;
 const plans=new Map();
@@ -345,7 +346,7 @@ function events(){
   return table(['Time','Action','Type','ID','Details','By'],rows.filter(xs=>!query||compact(xs.join(' ')).includes(compact(query))||people.some(i=>compact(xs[3])===i||compact(xs[4]).startsWith(i))).map(xs=>xs.map(esc)),'Audit');
 }
 const pages={Overview:summary,Students:directory,Classes:classPage,Timetable:timetable,Attendance:attendance,Fees:fees,Gradebook:academics,Certificates:academics,'Audit logs':logs};
-import {startReview,mountReview} from './review.js?v=26';
+import {startReview,mountReview} from './review.js?v=27';
 function render(){
   const screen=tab+'|'+current;
   if(screen!==lastScreen){
@@ -402,7 +403,7 @@ async function refresh(){
       confirmEntry(student,groups,async d=>{
         cid=d.group;day=d.when;
         const old=data.attendance?.[cid]?.[day]?.[id]?.status;
-        if(old&&old!=='present'&&!confirm('Change '+old+' to present?'))throw Error('No change made.');
+        if(old&&old!=='present'&&!await ffAsk('Change '+old+' to present?',{title:'Update attendance?',confirmText:'Mark present',cancelText:'Keep '+old,tone:'warn'}))throw Error('No change made.');
         const result=await save('attendance',{classId:cid,date:day,marks:{[id]:'present'},scan:true,replace:old||''});
         showAdminToast(result.already?'Already present':student.name+' • Present');
       });
@@ -580,19 +581,19 @@ async function action(a,id){
       });break;
     }
     case 'activatePlan':{
-      if(confirm('Switch to '+planName(cid,chosenPlan(cid))+'? The previous timetable will remain available.'))await save(a,{classId:cid,plan:chosenPlan(cid)});
+      if(await ffAsk('Switch to '+planName(cid,chosenPlan(cid))+'? The previous timetable will remain available.',{title:'Switch timetable?',confirmText:'Switch plan',cancelText:'Cancel',tone:'warn'}))await save(a,{classId:cid,plan:chosenPlan(cid)});
       break;
     }
     case 'material':modal('Study material',field('Title','title')+field('HTTPS link','link','','url'),d=>save(a,{...d,classId:cid}));break;
     case 'slot':sessionForm(cid,className(cid),c,(a,d)=>save(a,{...d,plan:chosenPlan(cid)}));break;
     case 'editSlot':sessionForm(cid,className(cid),c,(a,d)=>save(a,{...d,plan:chosenPlan(cid)}),slotsFor(cid).find(t=>t.id===id));break;
     case 'removeMaterial':case 'deleteSlot':case 'deleteExam':case 'revoke':
-      if(confirm(a==='revoke'?'Revoke this certificate?':'Remove this record?'))await save(a,{id,classId:cid});break;
+      if(await ffAsk(a==='revoke'?'Revoke this certificate?':'Remove this record?',{title:a==='revoke'?'Revoke certificate?':'Remove record?',confirmText:a==='revoke'?'Revoke':'Remove',cancelText:'Cancel',tone:'danger'}))await save(a,{id,classId:cid});break;
     case 'all':{
       const list=visible();
       if(!list.length)throw Error('No matching active students in this class.');
       const message='Mark '+list.length+(compact(lookup)?' matching':' active')+' students in '+className(cid)+' present for '+day+'? Existing marks for those students will be replaced.';
-      if(confirm(message))await mark(Object.fromEntries(list.map(([i])=>[i,'present'])));
+      if(await ffAsk(message,{title:'Mark all present?',confirmText:'Mark present',cancelText:'Cancel',tone:'warn'}))await mark(Object.fromEntries(list.map(([i])=>[i,'present'])));
       break;
     }
     case 'present':case 'absent':case 'late':await mark({[id]:a});break;

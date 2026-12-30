@@ -1,3 +1,4 @@
+const ffAsk=(m,o)=>typeof window.ffConfirm==='function'?window.ffConfirm(m,o):Promise.resolve(window.confirm(m));
 import {esc,table} from './ui.js?v=spark5';
 let db,records={},left={},invites={},mode='approval',service='',filter='pending',query='',openRequests,code='',problem='',offset=0;
 const $=q=>document.querySelector(q);
@@ -51,7 +52,7 @@ async function act(b){
  const op=b.dataset.do,el=b.closest('[data-key]'),id=el?.dataset.key;
  if(op==='mode'){
   const val=$('#arMode').value;
-  if(val==='public'&&!confirm('Allow all verified Google accounts except blocked accounts?'))return sync();
+  if(val==='public'&&!await ffAsk('Allow all verified Google accounts except blocked accounts?',{title:'Switch to public mode?',confirmText:'Allow public',cancelText:'Cancel',tone:'warn'}))return sync();
   await write({admissionMode:val},'Mode '+val,'settings');tell('Mode saved.');return;
  }
  if(op==='issue'){
@@ -61,7 +62,7 @@ async function act(b){
   code='FFA-'+raw.slice(3).match(/.{4}/g).join('-');$('#arNew').textContent=code;tell('Copy the code now. Valid for 24 hours and one application.');return;
  }
  if(op==='copy'){if(code){await navigator.clipboard.writeText(code);tell('Copied.')}return}
- if(op==='revoke'){if(confirm('Cancel this invitation?')){await write({['inviteCodes/'+id]:null},'Revoke invitation','invitation');code='';$('#arNew').textContent=''}return}
+ if(op==='revoke'){if(await ffAsk('Cancel this invitation?',{title:'Cancel invitation?',confirmText:'Cancel invite',cancelText:'Keep',tone:'danger'})){await write({['inviteCodes/'+id]:null},'Revoke invitation','invitation');code='';$('#arNew').textContent=''}return}
  if(op==='install'){await window.ffInstall();return}
  if(op==='enable'||op==='disable'){await window.ffAlerts(op,db,$('#arService').value.trim());return}
  if(op==='service'){
@@ -75,11 +76,12 @@ async function act(b){
  if(op==='approve'){
   const [a,h]=el.querySelectorAll('input');
   if(!a.reportValidity()||!h.reportValidity())return;
-  if(!confirm('Allow '+records[id].name+' to submit '+a.value+' form(s) in the next '+h.value+' hours? This replaces any remaining permission.'))return;
+  if(!await ffAsk('Allow '+records[id].name+' to submit '+a.value+' form(s) in the next '+h.value+' hours? This replaces any remaining permission.',{title:'Approve request?',confirmText:'Approve',cancelText:'Cancel',tone:'success'}))return;
   change[base+'status']='approved';change[base+'expires']=now()+Number(h.value)*3600000;change['accessLeft/'+id]=Number(a.value);
  }else{
   const status={reject:'rejected',block:'blocked',unblock:'pending'}[op];
-  if(!status||!confirm(b.textContent+' '+records[id].name+'?'))return;
+  const label=b.textContent.trim();
+  if(!status||!await ffAsk(label+' '+records[id].name+'?',{title:label+' request?',confirmText:label,cancelText:'Cancel',tone:op==='unblock'?'info':'danger'}))return;
   change[base+'status']=status;change[base+'expires']=null;change['accessLeft/'+id]=null;
  }
  await write(change,op,id);tell('Request updated.');

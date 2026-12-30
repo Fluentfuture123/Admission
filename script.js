@@ -374,7 +374,8 @@ function collectFormData() {
   const address = document.getElementById("address").value.trim();
 
   if (!name || !email || !phone || !age || !dob || !gender) {
-    alert("Please fill in all required fields before submitting.");
+    if (typeof window.ffAlert === "function") window.ffAlert("Please fill in all required fields before submitting.", { title: "Missing details", tone: "warn" });
+    else window.alert("Please fill in all required fields before submitting.");
     return null;
   }
 
@@ -476,7 +477,9 @@ async function finalSubmit(data) {
     if (confirmBtn) { confirmBtn.disabled = false; confirmBtn.classList.remove("loading"); }
     if (editBtn) editBtn.disabled = false;
     if (label) label.textContent = "Confirm & Submit";
-    alert(err.message==='WAIT'?'Please wait 30 seconds between applications.':'Application not saved. Check your permission, connection and Google sign-in. If this continues, contact the academy.');
+    const errMsg = err.message==='WAIT'?'Please wait 30 seconds between applications.':'Application not saved. Check your permission, connection and Google sign-in. If this continues, contact the academy.';
+    if (typeof window.ffAlert === 'function') await window.ffAlert(errMsg, { title: err.message==='WAIT'?'Please wait':'Submission not saved', tone: err.message==='WAIT'?'warn':'error' });
+    else window.alert(errMsg);
   }
 }
 

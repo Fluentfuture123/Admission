@@ -77,8 +77,8 @@ async function init(){
    try{await auth.signInWithPopup(provider)}catch(error){failure(error)}
  };
  by('ffExit').onclick=async()=>{
-   if(by('admissionForm')&&!confirm('Sign out and clear this form?'))return;
-   try{await auth.signOut()}catch{alert('Could not sign out. Please try again.')}
+   if(by('admissionForm')&&!await (typeof window.ffConfirm==='function'?window.ffConfirm('Sign out and clear this form?',{title:'Sign out?',confirmText:'Sign out',cancelText:'Stay',tone:'warn'}):Promise.resolve(window.confirm('Sign out and clear this form?'))))return;
+   try{await auth.signOut()}catch{await (typeof window.ffAlert==='function'?window.ffAlert('Could not sign out. Please try again.',{title:'Sign out failed',tone:'error'}):Promise.resolve(window.alert('Could not sign out. Please try again.')))}
  };
  auth.onAuthStateChanged(state,failure);
 }

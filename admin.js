@@ -1,3 +1,9 @@
+function ffAsk(msg, opts) {
+  return typeof window.ffConfirm === "function" ? window.ffConfirm(msg, opts) : Promise.resolve(window.confirm(msg));
+}
+function ffTell(msg, opts) {
+  return typeof window.ffAlert === "function" ? window.ffAlert(msg, opts) : Promise.resolve(window.alert(msg));
+}
 function authProblem(message){
  const guard=document.getElementById('authChecking');
  if(!guard||guard.classList.contains('hidden'))return;
@@ -503,7 +509,9 @@ async function saveEdit() {
 /* ============================================================ */
 async function deleteSubmission(index) {
   const item = getSubmissions()[index];
-  if (!item || !confirm("Delete this submission?")) return;
+  if (!item) return;
+  const subLabel = item.admissionNumber ? item.admissionNumber + (item.name ? " (" + item.name + ")" : "") : "this submission";
+  if (!await ffAsk("Delete " + subLabel + "?", { title: "Delete submission?", confirmText: "Delete", cancelText: "Cancel", tone: "danger" })) return;
   const admissionNumber = item.admissionNumber;
   const safeKey = item.cloudKey || admissionNumber.replace(/[.#$[\]]/g, '_');
   try {
@@ -524,7 +532,7 @@ async function deleteSubmission(index) {
 /*  CLEAR ALL - Cloud + Google Sheets                           */
 /* ============================================================ */
 async function clearAll() {
-  if (!confirm("Delete all submissions?")) return;
+  if (!await ffAsk("Delete all submissions? This removes every active admission record.", { title: "Delete all submissions?", confirmText: "Delete all", cancelText: "Cancel", tone: "danger" })) return;
   const updates = {};
   getSubmissions().filter(s => s.status !== "Deleted").forEach(s => {
     const key = s.cloudKey || (s.admissionNumber || "").replace(/[.#$[\]]/g, '_');
@@ -587,7 +595,7 @@ function timestampToExcelDate(ts) {
 
 async function exportAdmissions(){
  const subs=getSubmissions().filter(s=>s.status!=='Deleted'&&admissionMatches(s));
- if(!subs.length)return alert('No admissions to export.');
+ if(!subs.length)return await ffTell('No admissions to export.', { title: 'Nothing to export', tone: 'info' });
  const {exportExcel}=await import('./excel.js?v=spark3');
  exportExcel('Admissions',['No','Admission No','Student Name','Age','Date of Birth','Gender','Email','Phone','School','Grade','Subjects','Address','Comments','Submitted'],
    subs.map((s,i)=>[i+1,s.admissionNumber,s.name,s.age,formatDOB(s.dob),s.gender,s.email,String(s.phone||''),s.school,formatGrade(s.grade),getSubjectsValue(s),s.address,s.message,formatTimestamp(s.timestamp)]),'Selected applications');
@@ -770,7 +778,7 @@ function waitImages(el) {
 }
 
 async function downloadImage() {
-  if (!currentSubmission) { alert("No submission selected."); return; }
+  if (!currentSubmission) { await ffTell("No submission selected.", { title: "No submission", tone: "info" }); return; }
   console.log("[IMG] Starting export...");
 
   const el = makeExportEl(buildA4HTML(currentSubmission));
@@ -798,7 +806,7 @@ async function downloadImage() {
     console.log("[IMG] Saved successfully!");
   } catch (err) {
     console.error("[IMG] Error:", err);
-    alert("Image export failed.\nError: " + (err.message || err));
+    await ffTell("Image export failed.\nError: " + (err.message || err), { title: "Export failed", tone: "error" });
   } finally {
     el.remove();
     console.log("[IMG] Cleanup done.");
@@ -827,9 +835,9 @@ async function captureCurrentA4(scale) {
 }
 
 async function downloadPDF() {
-  if (!currentSubmission) { alert("No submission selected."); return; }
+  if (!currentSubmission) { await ffTell("No submission selected.", { title: "No submission", tone: "info" }); return; }
   if (!window.jspdf || !window.jspdf.jsPDF) {
-    alert("PDF tool could not be loaded. Please check your internet connection and refresh the page.");
+    await ffTell("PDF tool could not be loaded. Please check your internet connection and refresh the page.", { title: "PDF unavailable", tone: "error" });
     return;
   }
   const btn = document.getElementById("btnDownloadPDF");
@@ -845,7 +853,7 @@ async function downloadPDF() {
     pdf.save(`admission-${(currentSubmission.admissionNumber || "form")}.pdf`);
   } catch (err) {
     console.error("[PDF] Error:", err);
-    alert("PDF export failed.\nError: " + (err.message || err));
+    await ffTell("PDF export failed.\nError: " + (err.message || err), { title: "Export failed", tone: "error" });
   } finally {
     if (btn) { btn.disabled = false; btn.classList.remove("ff-spin"); btn.innerHTML = original; if (window.FFIcons) FFIcons.hydrate(btn); }
   }
@@ -933,7 +941,7 @@ function authOverlayHide(){clearTimeout(authTimeout);document.getElementById('au
 
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 async function handleLogout() {
-  if (!confirm("Are you sure you want to logout?")) return;
+  if (!await ffAsk("Are you sure you want to logout?", { title: "Log out?", confirmText: "Log out", cancelText: "Stay", tone: "warn" })) return;
 
   await window.ffStopAlerts?.(true).catch(()=>{});
   // Unsubscribe from Cloud listeners before logout
@@ -949,7 +957,7 @@ async function handleLogout() {
   }).catch((error) => {
     console.error("Logout error:", error);
     if (window.staffRole==='admin') setupCloudSync();
-    alert("Logout failed. Please try again.");
+    ffTell("Logout failed. Please try again.", { title: "Logout failed", tone: "error" });
   });
 }
 
