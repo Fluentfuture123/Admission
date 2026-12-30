@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Profile Card Fix - Fluent Future Academy</title>
+  <link rel="stylesheet" href="student-profile-card.css" />
+  <style>
+    /* Minimal page wrapper for standalone viewing; copy only .student-summary-card into admin.html */
+    body {
+      margin: 0;
+      padding: 20px;
+      background: #ffffff;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .page-wrap {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 14px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid #dbeafe;
+      background: #eff6ff;
+      color: #1d4ed8;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="page-wrap">
+    <button type="button" class="back-btn" data-app-back="students">&larr; All students</button>
+
+    <!-- Copy this card block into admin.html -->
+    <div class="student-summary-card">
+      <div class="student-summary-top">
+        <img
+          src="/IMG/student-photo.jpg"
+          alt="Faiz Salah"
+          class="student-avatar"
+        />
+        <div class="student-main-info">
+          <h2 class="student-name">Faiz Salah</h2>
+          <span class="student-id">FF-1001</span>
+        </div>
+      </div>
+
+      <div class="student-meta-row">
+        <a href="tel:0768980815" class="meta-chip meta-phone">
+          <span aria-hidden="true">&#128222;</span> 0768980815
+        </a>
+        <span class="meta-chip meta-blood">
+          Blood group: <strong>O+</strong>
+        </span>
+      </div>
+    </div>
+    <!-- End copy block -->
+  </div>
+
+  <script src="app-nav.js"></script>
+  <script>
+    AppNav.init(
+      'profile',
+      (view, params) => {
+        // Connect your existing show/hide view functions in admin.html here.
+        console.log('Active view:', view, params);
+      },
+      (modalId) => {
+        const el = document.getElementById(modalId);
+        if (el) el.classList.remove('open');
+      }
+    );
+  </script>
+</body>
+</html>
