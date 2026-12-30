@@ -1,0 +1,314 @@
+/* Fluent Future Academy - Custom UI Dialogs (CSP-safe, Top-Layer <dialog>) */
+dialog.ff-dlg {
+  --ff-dlg-bg: rgba(255, 255, 255, 0.97);
+  --ff-dlg-border: rgba(226, 232, 240, 0.9);
+  --ff-dlg-title: #0f172a;
+  --ff-dlg-text: #475569;
+  --ff-dlg-cancel-bg: #f1f5f9;
+  --ff-dlg-cancel-hover: #e2e8f0;
+  --ff-dlg-cancel-fg: #334155;
+  --ff-dlg-shadow: 0 28px 80px rgba(15, 23, 42, 0.24), 0 8px 24px rgba(15, 23, 42, 0.1);
+  --ff-dlg-accent: #1565c0;
+  --ff-dlg-accent-2: #2563eb;
+  --ff-dlg-accent-shadow: rgba(21, 101, 192, 0.32);
+  --ff-dlg-icon-bg: #eff6ff;
+  --ff-dlg-icon-ring: rgba(37, 99, 235, 0.14);
+  --ff-dlg-icon-fg: #1565c0;
+
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  width: min(410px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow: visible;
+  font-family: 'Inter', 'Poppins', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  color: var(--ff-dlg-title);
+  box-sizing: border-box;
+  outline: none;
+}
+
+dialog.ff-dlg::backdrop {
+  background: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: ffDlgBackdropIn 0.22s ease both;
+}
+
+dialog.ff-dlg.is-closing::backdrop {
+  animation: ffDlgBackdropOut 0.16s ease both;
+}
+
+dialog.ff-dlg[data-tone="danger"] {
+  --ff-dlg-accent: #ef4444;
+  --ff-dlg-accent-2: #dc2626;
+  --ff-dlg-accent-shadow: rgba(220, 38, 38, 0.32);
+  --ff-dlg-icon-bg: #fef2f2;
+  --ff-dlg-icon-ring: rgba(220, 38, 38, 0.15);
+  --ff-dlg-icon-fg: #dc2626;
+}
+
+dialog.ff-dlg[data-tone="warn"] {
+  --ff-dlg-accent: #f59e0b;
+  --ff-dlg-accent-2: #d97706;
+  --ff-dlg-accent-shadow: rgba(217, 119, 6, 0.32);
+  --ff-dlg-icon-bg: #fffbeb;
+  --ff-dlg-icon-ring: rgba(217, 119, 6, 0.18);
+  --ff-dlg-icon-fg: #d97706;
+}
+
+dialog.ff-dlg[data-tone="success"] {
+  --ff-dlg-accent: #4caf50;
+  --ff-dlg-accent-2: #2f8f3a;
+  --ff-dlg-accent-shadow: rgba(47, 143, 58, 0.32);
+  --ff-dlg-icon-bg: #f0fdf4;
+  --ff-dlg-icon-ring: rgba(47, 143, 58, 0.16);
+  --ff-dlg-icon-fg: #2f8f3a;
+}
+
+dialog.ff-dlg[data-tone="error"] {
+  --ff-dlg-accent: #ef4444;
+  --ff-dlg-accent-2: #dc2626;
+  --ff-dlg-accent-shadow: rgba(220, 38, 38, 0.32);
+  --ff-dlg-icon-bg: #fef2f2;
+  --ff-dlg-icon-ring: rgba(220, 38, 38, 0.15);
+  --ff-dlg-icon-fg: #dc2626;
+}
+
+/* Automatic dark-mode matching for login pages */
+[data-theme="dark"] dialog.ff-dlg {
+  --ff-dlg-bg: rgba(22, 30, 46, 0.96);
+  --ff-dlg-border: rgba(148, 163, 184, 0.22);
+  --ff-dlg-title: #f8fafc;
+  --ff-dlg-text: #cbd5e1;
+  --ff-dlg-cancel-bg: rgba(148, 163, 184, 0.16);
+  --ff-dlg-cancel-hover: rgba(148, 163, 184, 0.26);
+  --ff-dlg-cancel-fg: #e2e8f0;
+  --ff-dlg-shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
+  --ff-dlg-icon-bg: rgba(37, 99, 235, 0.18);
+  --ff-dlg-icon-ring: rgba(96, 165, 250, 0.25);
+  --ff-dlg-icon-fg: #60a5fa;
+}
+
+[data-theme="dark"] dialog.ff-dlg[data-tone="danger"],
+[data-theme="dark"] dialog.ff-dlg[data-tone="error"] {
+  --ff-dlg-icon-bg: rgba(239, 68, 68, 0.18);
+  --ff-dlg-icon-ring: rgba(248, 113, 113, 0.26);
+  --ff-dlg-icon-fg: #f87171;
+}
+
+[data-theme="dark"] dialog.ff-dlg[data-tone="warn"] {
+  --ff-dlg-icon-bg: rgba(245, 158, 11, 0.18);
+  --ff-dlg-icon-ring: rgba(251, 191, 36, 0.26);
+  --ff-dlg-icon-fg: #fbbf24;
+}
+
+[data-theme="dark"] dialog.ff-dlg[data-tone="success"] {
+  --ff-dlg-icon-bg: rgba(76, 175, 80, 0.18);
+  --ff-dlg-icon-ring: rgba(134, 239, 172, 0.26);
+  --ff-dlg-icon-fg: #4ade80;
+}
+
+dialog.ff-dlg *,
+dialog.ff-dlg *::before,
+dialog.ff-dlg *::after {
+  box-sizing: border-box;
+}
+
+.ff-dlg-card {
+  position: relative;
+  background: var(--ff-dlg-bg);
+  border: 1px solid var(--ff-dlg-border);
+  border-radius: 24px;
+  padding: 28px 24px 22px;
+  box-shadow: var(--ff-dlg-shadow);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  text-align: center;
+  overflow: hidden;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  animation: ffDlgIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ff-dlg-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--ff-dlg-accent), var(--ff-dlg-accent-2));
+}
+
+dialog.ff-dlg.is-closing .ff-dlg-card {
+  animation: ffDlgOut 0.16s ease both;
+}
+
+.ff-dlg-badge {
+  width: 58px;
+  height: 58px;
+  margin: 4px auto 16px;
+  border-radius: 18px;
+  background: var(--ff-dlg-icon-bg);
+  color: var(--ff-dlg-icon-fg);
+  box-shadow: 0 0 0 6px var(--ff-dlg-icon-ring);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ff-dlg-badge svg {
+  width: 28px;
+  height: 28px;
+  display: block;
+}
+
+.ff-dlg-title {
+  margin: 0 0 8px;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  color: var(--ff-dlg-title);
+}
+
+.ff-dlg-msg {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 450;
+  line-height: 1.58;
+  color: var(--ff-dlg-text);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.ff-dlg-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.ff-dlg-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 46px;
+  padding: 11px 16px;
+  border: 0;
+  border-radius: 14px;
+  font: 600 14.5px/1.2 'Inter', 'Poppins', system-ui, sans-serif;
+  cursor: pointer;
+  transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s ease, background-color 0.16s ease, filter 0.16s ease;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ff-dlg-btn:active {
+  transform: scale(0.97);
+}
+
+.ff-dlg-btn:focus-visible {
+  outline: 3px solid var(--ff-dlg-accent);
+  outline-offset: 2px;
+}
+
+.ff-dlg-cancel {
+  background: var(--ff-dlg-cancel-bg);
+  color: var(--ff-dlg-cancel-fg);
+}
+
+.ff-dlg-cancel:hover {
+  background: var(--ff-dlg-cancel-hover);
+}
+
+.ff-dlg-confirm {
+  background: linear-gradient(135deg, var(--ff-dlg-accent), var(--ff-dlg-accent-2));
+  color: #ffffff;
+  box-shadow: 0 8px 22px var(--ff-dlg-accent-shadow);
+}
+
+.ff-dlg-confirm:hover {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+  box-shadow: 0 12px 26px var(--ff-dlg-accent-shadow);
+}
+
+.ff-dlg-confirm:active {
+  transform: scale(0.97);
+}
+
+@keyframes ffDlgIn {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ffDlgOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+}
+
+@keyframes ffDlgBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes ffDlgBackdropOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@media (max-width: 480px) {
+  dialog.ff-dlg {
+    width: calc(100vw - 24px);
+    max-width: calc(100vw - 24px);
+    margin: auto auto calc(14px + env(safe-area-inset-bottom, 0px));
+  }
+  .ff-dlg-card {
+    padding: 24px 20px 18px;
+    border-radius: 22px;
+  }
+  .ff-dlg-badge {
+    width: 52px;
+    height: 52px;
+    border-radius: 16px;
+  }
+  .ff-dlg-title {
+    font-size: 18px;
+  }
+  .ff-dlg-btn {
+    min-height: 48px;
+  }
+}
+
+@media (max-width: 340px) {
+  .ff-dlg-actions {
+    flex-direction: column-reverse;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.ff-dlg::backdrop,
+  dialog.ff-dlg.is-closing::backdrop,
+  .ff-dlg-card,
+  dialog.ff-dlg.is-closing .ff-dlg-card {
+    animation: none !important;
+  }
+  .ff-dlg-btn {
+    transition: none;
+  }
+}
